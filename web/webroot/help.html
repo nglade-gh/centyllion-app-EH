@@ -149,6 +149,7 @@ tr:hover td { background: var(--panel-2); }
   <a href="#grains" class="sub">2.1 Les grains (agents)</a>
   <a href="#behaviours" class="sub">2.2 Les comportements</a>
   <a href="#fields" class="sub">2.3 Les champs</a>
+  <a href="#blocs" class="sub">2.4 Les blocs d'exécution</a>
   <a href="#simulation">3. La simulation</a>
   <a href="#update" class="sub">3.1 Modes de mise à jour</a>
   <a href="#formules">4. Les formules</a>
@@ -418,6 +419,70 @@ Actions           : Remove(0,0,0), Remove(1,-1,0), Add(0,0,0)</code></pre>
   <p>
     Les champs permettent de modéliser des signaux chimiques, des gradients, des ressources, etc.
     Les agents peuvent les percevoir via les formules.
+  </p>
+</section>
+
+<section id="blocs">
+  <h2>2.4 Les blocs d'exécution</h2>
+  <p>
+    Un <strong>bloc d'exécution</strong> est un groupe ordonné de comportements, exécuté d'un seul
+    tenant, auquel on peut joindre des modificateurs de simulation. Un modèle en possède toujours
+    au moins un : un modèle écrit avant les blocs (ou un modèle neuf) en reçoit un seul, qui
+    contient tout — son comportement est alors identique à celui des versions précédentes.
+  </p>
+  <p>
+    Dans l'explorateur, chaque bloc est une ligne qui porte son nom et son identifiant, écrits
+    <code>nom (id)</code>, puis :
+  </p>
+  <ul>
+    <li>un <strong>bouton d'activation</strong> : un bloc inactif n'est jamais exécuté ;</li>
+    <li>un <strong>interrupteur d'exécution obligatoire</strong> : allumé, le bloc s'exécute à chaque pas
+      (probabilité 1) ; éteint, il s'exécute avec une probabilité (0,5 par défaut, valeur exacte
+      réglée dans l'onglet <em>Modèle</em>) ;</li>
+    <li>un <strong>chevron</strong> qui replie ou déplie son contenu ;</li>
+    <li>deux <strong>flèches</strong> qui le déplacent dans l'ordre d'exécution — cet ordre compte : les
+      blocs passent l'un après l'autre, chacun sur toute la grille.</li>
+  </ul>
+  <p>
+    Le contenu déplié est un sous-explorateur : les <strong>comportements</strong> du bloc, puis ses
+    <strong>modificateurs</strong>. Un clic sur l'un d'eux le sélectionne et ouvre son éditeur habituel,
+    exactement comme avant ; le <code>+</code> d'une des deux sections en ajoute un à ce bloc.
+  </p>
+  <p>
+    Un comportement ou un modificateur appartient à un seul bloc. Une ligne ne peut pas être
+    supprimée si elle contient encore quelque chose, et le dernier bloc ne peut pas être supprimé :
+    il faut d'abord vider le bloc dans son éditeur (onglet <em>Modèle</em>, bouton <code>×</code> d'une ligne).
+  </p>
+  <h3>Ce qui décide de l'exécution d'un bloc</h3>
+  <p>
+    À chaque pas, les blocs sont considérés <strong>dans l'ordre de l'explorateur</strong>. Un bloc
+    s'exécute si les trois conditions sont réunies :
+  </p>
+  <ol>
+    <li>il est <strong>actif</strong> ;</li>
+    <li>son <strong>tirage de probabilité</strong> est favorable — le tirage est fait une seule fois par pas,
+      pour la grille entière, pas case par case ;</li>
+    <li>son <strong>prédicat</strong> est vrai — il est évalué une seule fois par pas, lui aussi.</li>
+  </ol>
+  <p>
+    Le prédicat est une <strong>formule</strong>, écrite et évaluée comme la condition d'un modificateur :
+    hors de toute case, avec <code>step</code>, <code>agent(x, y)</code>, <code>age(x, y)</code>,
+    <code>count(id, x, y)</code>, <code>field(id, x, y)</code> et les tests d'état
+    (<code>IsVisible</code>, <code>IsModifierActive</code>…). Un prédicat vide vaut toujours vrai.
+  </p>
+  <p>
+    Dans un bloc, les comportements n'ont <strong>aucune priorité</strong> les uns sur les autres. Les
+    modificateurs du bloc s'exécutent avec lui, <strong>après</strong> le calcul des comportements du pas,
+    dans l'ordre des blocs. Pendant un pas, un bloc lit la grille telle que le bloc précédent l'a
+    laissée : deux blocs successifs ne voient donc pas le même état.
+  </p>
+  <h3>Le fichier reste compatible</h3>
+  <p>
+    Le fichier du modèle conserve les listes plates <code>behaviours</code> et <code>modifiers</code>,
+    reconstruites à partir des blocs à chaque édition : c'est ce que lit une version sans blocs
+    d'exécution (NetBioDyn Forever). Un modèle qui n'a qu'un seul bloc neutre (sans nom, sans
+    prédicat, exécuté à chaque pas) n'écrit pas de bloc du tout : son fichier garde exactement la
+    structure des versions précédentes.
   </p>
 </section>
 
