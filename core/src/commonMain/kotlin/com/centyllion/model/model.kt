@@ -632,8 +632,8 @@ data class Behaviour(
 data class ExecutionBlock(
     /** Identity of the block in the explorer and in the editor; 0 for a block created before ids. */
     @EncodeDefault(EncodeDefault.Mode.NEVER) val id: Int = 0,
-    val name: String = "",
-    val description: String = "",
+    override val name: String = "",
+    override val description: String = "",
     /** Unchecked: the block is never executed (same as a probability of 0). */
     val enabled: Boolean = true,
     /** Probability (0..1) that the block is executed on a given step: 0 never, 1 always. */
@@ -648,7 +648,8 @@ data class ExecutionBlock(
     val behaviours: List<Behaviour> = emptyList(),
     /** 0..n simulation modifiers, applied once when the block runs, outside any cell. */
     val modifiers: List<SimulationModifier> = emptyList(),
-) {
+    @Transient override val uuid: Uuid = uuid4(),
+) : ModelElement {
     /** True when the block may be executed at all (enabled and probability above 0). */
     val executable: Boolean get() = enabled && probability > 0.0
 
