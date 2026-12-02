@@ -648,8 +648,15 @@ data class ExecutionBlock(
     val behaviours: List<Behaviour> = emptyList(),
     /** 0..n simulation modifiers, applied once when the block runs, outside any cell. */
     val modifiers: List<SimulationModifier> = emptyList(),
-    @Transient override val uuid: Uuid = uuid4(),
 ) : ModelElement {
+
+    /**
+     * Identity for the explorer and the editor. Kept out of the constructor on purpose: it is
+     * not part of the data, so two blocks holding the same content stay equal — the serialized
+     * round trip and the comparisons of the tests rely on that.
+     */
+    @Transient override val uuid: Uuid = uuid4()
+
     /** True when the block may be executed at all (enabled and probability above 0). */
     val executable: Boolean get() = enabled && probability > 0.0
 
