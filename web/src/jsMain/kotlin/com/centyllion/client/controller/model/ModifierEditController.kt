@@ -96,28 +96,7 @@ class ModifierEditController(
         page.modalDialog(page.i18n(title), sections, Button(page.i18n("Close"), color = ElementColor.Primary) {})
     }
 
-    private val conditionHelp = Section(
-        p(page.i18n("Evaluated once per step, outside any cell. The variables and functions that depend on a cell therefore take explicit coordinates.")),
-        p(page.i18n("The formula must be a logical predicate returning true or false; the mathematical operators and functions (abs, min, max, sin, cos, log…) are available.")),
-        SubTitle(page.i18n("Variables and functions")),
-        Table(
-            body = listOf(
-                helpLine("step", "Number of the current step"),
-                helpLine("agent(x, y)", "Type of the agent at the cell (x, y), -1 when the cell is empty"),
-                helpLine("age(x, y)", "Age of the agent at the cell (x, y), 0 when the cell is empty"),
-                helpLine("count(id, x, y)", "Number of neighbours of type id around the cell (x, y)"),
-                helpLine("field(id, x, y)", "Value of the field id at the cell (x, y)"),
-                helpLine("IsBehaviourActive(id) / ", "1 when the behaviour id is active (resp. inactive), 0 otherwise"),
-                helpLine("IsModifierActive(id) / ", "1 when the simulation modifier id is active (resp. inactive), 0 otherwise"),
-                helpLine("IsToricSelectionOn()", "1 when the Toric ? switch of the edit bar is on, 0 when it is off"),
-                helpLine("IsOverwritingOn()", "1 when the Overwrite ? switch of the edit bar is on, 0 when it is off"),
-                helpLine("IsVisible(id)", "1 when the agents of type id are visible in the simulation view, 0 when they are hidden"),
-            ),
-            fullWidth = true, striped = true
-        ),
-        p(page.i18n("The tests whose name begins with Is are written here, in the condition of the modifier, and nowhere else: an actions formula refuses them, and so does the condition of a behaviour.")),
-        p(page.i18n("Coordinates are wrapped around the grid (toroidal). There is no x, y, z variable and no age(n): those depend on the cell of a behaviour."))
-    )
+    private val conditionHelp = predicateHelpSection(page)
 
     private val modifierActionsHelp = Section(
         p(page.i18n("The actions are executed once per step, after the behaviours, when the condition is true.")),

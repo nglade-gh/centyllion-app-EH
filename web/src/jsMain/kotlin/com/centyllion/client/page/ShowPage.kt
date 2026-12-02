@@ -73,7 +73,20 @@ class ShowPage(override val appContext: AppContext) : BulmaPage {
      *  from IndexedDB on start (same browser profile, even after a restart). */
     private var saveHandle: dynamic = null
 
-    var model: ModelAndSimulation by observable(ModelAndSimulation.empty) { _, old, new ->
+    /**
+     * Project of the page. Every assignment goes through [migrated], so the editor always works
+     * on a model that carries its execution blocks: a model built in code (New Model, a
+     * tutorial, a file written before the blocks) would otherwise have none, and the explorer
+     * could not show it. Migration is idempotent, so an undo or a redo snapshot is unchanged.
+     */
+    var model: ModelAndSimulation
+        get() = currentModel
+        set(value) {
+            val migrated = value.model.migrated()
+            currentModel = if (migrated == value.model) value else value.copy(model = migrated)
+        }
+
+    private var currentModel: ModelAndSimulation by observable(ModelAndSimulation.empty.migrated()) { _, old, new ->
         if (new != old) {
             undoRedo.update(old, new)
             modelController.data = new
@@ -83,7 +96,7 @@ class ShowPage(override val appContext: AppContext) : BulmaPage {
             expertMode = expertMode || model.expert
 
             refreshButtons()
-            saveToStorage(model)
+            saveToStorage(new)
         }
     }
 
@@ -375,8 +388,11 @@ class ShowPage(override val appContext: AppContext) : BulmaPage {
     }
 
     fun setModel(model: ModelAndSimulation) {
-        undoRedo.reset(model)
-        this.model = model
+        // reset() keeps this very instance as the "unchanged" original: it must be the migrated
+        // one, otherwise the page would look modified as soon as a file is opened
+        val migrated = model.migrated()
+        undoRedo.reset(migrated)
+        this.model = migrated
         refreshButtons()
     }
 

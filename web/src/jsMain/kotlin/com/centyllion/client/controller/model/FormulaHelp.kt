@@ -1,0 +1,43 @@
+package com.centyllion.client.controller.model
+
+import bulma.*
+import com.centyllion.client.page.BulmaPage
+
+/**
+ * Help of a formula evaluated **once per step, outside any cell**: the condition of a
+ * simulation modifier and the predicate of an execution block are the same formula, with the
+ * same variables and functions (explicit coordinates, state tests allowed), so they share this
+ * section instead of duplicating it.
+ */
+fun predicateHelpSection(page: BulmaPage): Section {
+    fun line(name: String, description: String) = TableRow(
+        TableCell(name).apply {
+            root.classList.add("has-text-weight-bold")
+            root.style.whiteSpace = "pre-line"
+        },
+        TableCell(page.i18n(description)),
+    )
+
+    return Section(
+        p(page.i18n("Evaluated once per step, outside any cell. The variables and functions that depend on a cell therefore take explicit coordinates.")),
+        p(page.i18n("The formula must be a logical predicate returning true or false; the mathematical operators and functions (abs, min, max, sin, cos, log…) are available.")),
+        SubTitle(page.i18n("Variables and functions")),
+        Table(
+            body = listOf(
+                line("step", "Number of the current step"),
+                line("agent(x, y)", "Type of the agent at the cell (x, y), -1 when the cell is empty"),
+                line("age(x, y)", "Age of the agent at the cell (x, y), 0 when the cell is empty"),
+                line("count(id, x, y)", "Number of neighbours of type id around the cell (x, y)"),
+                line("field(id, x, y)", "Value of the field id at the cell (x, y)"),
+                line("IsBehaviourActive(id) / ", "1 when the behaviour id is active (resp. inactive), 0 otherwise"),
+                line("IsModifierActive(id) / ", "1 when the simulation modifier id is active (resp. inactive), 0 otherwise"),
+                line("IsToricSelectionOn()", "1 when the Toric ? switch of the edit bar is on, 0 when it is off"),
+                line("IsOverwritingOn()", "1 when the Overwrite ? switch of the edit bar is on, 0 when it is off"),
+                line("IsVisible(id)", "1 when the agents of type id are visible in the simulation view, 0 when they are hidden"),
+            ),
+            fullWidth = true, striped = true
+        ),
+        p(page.i18n("The tests whose name begins with Is are written here, in the condition of the modifier, and nowhere else: an actions formula refuses them, and so does the condition of a behaviour.")),
+        p(page.i18n("Coordinates are wrapped around the grid (toroidal). There is no x, y, z variable and no age(n): those depend on the cell of a behaviour."))
+    )
+}

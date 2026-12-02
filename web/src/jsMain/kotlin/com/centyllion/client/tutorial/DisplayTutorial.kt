@@ -44,7 +44,8 @@ class DisplayTutorial(
     }
 
     private val settings = { page.modelController.settingsController.container.root }
-    private val behaviours = { page.modelController.behavioursController.root }
+    // the behaviours live inside the execution blocks, shown in the same explorer section
+    private val behaviours = { page.modelController.blocksController.root }
 
     override val steps: List<TutorialStep> = listOf(
         TutorialStep(

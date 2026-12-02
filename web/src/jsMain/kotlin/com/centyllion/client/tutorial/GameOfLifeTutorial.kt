@@ -63,8 +63,9 @@ class GameOfLifeTutorial(
     private fun isOpen(name: String): Boolean =
         (page.modelController.editorController as? BehaviourEditController)?.data?.name == name
 
+    // the behaviours live inside the execution blocks: the row is the sub-row of its block
     private fun behaviourRow(name: String) =
-        page.modelController.behavioursController.dataControllers.find { it.data.name == name }?.root
+        page.modelController.behaviourRow(name)
             ?: page.modelController.addBehaviourButton.root
 
     private fun formulaInput() =

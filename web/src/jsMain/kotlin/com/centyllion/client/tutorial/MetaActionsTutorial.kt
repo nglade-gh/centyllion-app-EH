@@ -45,7 +45,8 @@ class MetaActionsTutorial(
         page.expertMode = true
     }
 
-    private val modifiers = { page.modelController.modifiersController.root }
+    // the modifiers live inside the execution blocks, shown in the same explorer section
+    private val modifiers = { page.modelController.blocksController.root }
 
     private fun modifierWithPredicate(): SimulationModifier? =
         page.model.model.modifiers.firstOrNull { it.formula.isNotBlank() }

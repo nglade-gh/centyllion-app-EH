@@ -29,6 +29,7 @@ private fun GrainModel.holds(element: ModelElement): Boolean = when (element) {
     is Grain -> grains.any { it.uuid == element.uuid }
     is Behaviour -> behaviours.any { it.uuid == element.uuid }
     is Field -> fields.any { it.uuid == element.uuid }
+    is ExecutionBlock -> executionBlocks.any { it.uuid == element.uuid }
     else -> false
 }
 
@@ -41,12 +42,10 @@ class ModelController(
         if (old != new) {
             if (old.model != new.model) {
                 fieldsController.data = data.model.fields.filtered(searchController.data)
-                modifiersController.context = data.model
-                modifiersController.data = data.model.modifiers
+                blocksController.context = data.model
+                blocksController.data = data.model.executionBlocks.filtered(searchController.data)
                 grainsController.context = data.model
                 grainsController.data = data.model.grains.filtered(searchController.data)
-                behavioursController.context = data.model
-                behavioursController.data = data.model.behaviours.filtered(searchController.data)
                 simulationController.context = data.model
 
                 grainChart.data = createGrainPlots()
@@ -110,7 +109,6 @@ class ModelController(
     /** Applies the expert mode to the current editor (graphical predicates already handled). */
     private fun applyExpertMode(value: Boolean) {
         refreshFieldPanels()
-        showModifiers(value)
         when (val c = editorController) {
             is BehaviourEditController -> c.expertMode = value
             is GrainEditController -> c.expertMode = value
@@ -201,10 +199,15 @@ class ModelController(
 
                 is Behaviour -> BehaviourEditController(newSelection, data.model, page, expertMode) { _, new, _ ->
                     // enabled and id belong to the model: the explorer radio, Activate and
-                    // Inactivate may change them while the editor is open
+                    // Inactivate may change them while the editor is open. The block that owns
+                    // the behaviour holds its own copy: both are updated together.
                     val current = data.model.behaviours.firstOrNull { it.uuid == new.uuid }
                     if (current != null) {
-                        data = data.updateBehaviour(current, new.copy(id = current.id, enabled = current.enabled))
+                        data = data.copy(
+                            model = data.model.updateBehaviourEverywhere(
+                                current, new.copy(id = current.id, enabled = current.enabled)
+                            )
+                        )
                     }
                 }
 
@@ -212,12 +215,28 @@ class ModelController(
                     // same rule: the editor never writes enabled nor id back
                     val current = data.model.modifiers.firstOrNull { it.uuid == new.uuid }
                     val merged = if (current != null) new.copy(id = current.id, enabled = current.enabled) else new
-                    data = data.copy(model = data.model.updateModifier(current ?: new, merged))
+                    data = data.copy(
+                        model = data.model.updateModifierEverywhere(current ?: new, merged)
+                    )
                     // validating a condition or an action must not close the editor: if the
                     // model change dropped the selection, put the modifier back
                     val kept = data.model.modifiers.firstOrNull { it.uuid == new.uuid }
                     if (kept != null && selected?.uuid != kept.uuid) selected = kept
                 }
+
+                is ExecutionBlock -> ExecutionBlockEditController(newSelection, data.model, page,
+                    onUpdate = { old, new, _ ->
+                        // the identifier belongs to the model, the editor never writes it back;
+                        // every block edit reconciles the flat lists of the model
+                        val current = data.model.executionBlocks.firstOrNull { it.uuid == new.uuid }
+                        if (current != null) {
+                            data = data.copy(model = data.model.updateBlock(current, new.copy(id = current.id)))
+                        }
+                    },
+                    onEditElement = { element -> selected = element },
+                    onNewBehaviour = { data.model.newBehaviour(page.i18n("Behaviour")) },
+                    onNewModifier = { data.model.newModifier(page.i18n("Modifier")) }
+                )
 
                 else -> null
             }
@@ -226,8 +245,9 @@ class ModelController(
             editorColumn.body = listOf(editorController ?: emptyEditor)
             fieldsController.updateSelection(newSelection)
             grainsController.updateSelection(newSelection)
-            behavioursController.updateSelection(newSelection)
-            modifiersController.updateSelection(newSelection)
+            blocksController.updateSelection(newSelection)
+            // the behaviours and the modifiers are rows inside a block now
+            ExecutionBlockRows.markSelection(newSelection)
 
             // update simulation selected grain
             if (newSelection is Grain) {
@@ -262,6 +282,7 @@ class ModelController(
         is Field -> fieldIcon
         is Grain -> grainIcon
         is Behaviour -> behaviourIcon
+        is ExecutionBlock -> executionBlockIcon
         else -> ""
     }
 
@@ -277,7 +298,7 @@ class ModelController(
     val searchController: SearchController = SearchController(page) { _, filter ->
         fieldsController.data = data.model.fields.filtered(filter)
         grainsController.data = data.model.grains.filtered(filter)
-        behavioursController.data = data.model.behaviours.filtered(filter)
+        blocksController.data = data.model.executionBlocks.filtered(filter)
     }
 
     val addFieldButton = iconButton(Icon("plus"), ElementColor.Primary, true, size = Size.Small) {
@@ -294,10 +315,10 @@ class ModelController(
         editionTabPages.selectedPage = editionItem
     }
 
-    val addBehaviourButton = iconButton(Icon("plus"), ElementColor.Primary, true, size = Size.Small) {
-        val behaviour = data.model.newBehaviour(page.i18n("Behaviour"))
-        this.data = data.addBehaviour(behaviour)
-        selected = behaviour
+    val addBlockButton = iconButton(Icon("plus"), ElementColor.Primary, true, size = Size.Small) {
+        val block = data.model.newExecutionBlock(page.i18n("Block"))
+        this.data = data.copy(model = data.model.addBlock(block))
+        selected = block
         editionTabPages.selectedPage = editionItem
     }
 
@@ -321,23 +342,91 @@ class ModelController(
             }
         }
 
-    val behavioursController: MultipleController<Behaviour, GrainModel, Columns, Column, Controller<Behaviour, GrainModel, Column>> =
-        columnsController(data.model.behaviours, data.model, onClick = { behaviour, _ -> selected = behaviour })
-        { behaviour, previous ->
-            previous ?: BehaviourDisplayController(page, behaviour, data.model).wrap { controller ->
+    val blocksController: MultipleController<ExecutionBlock, GrainModel, Columns, Column, Controller<ExecutionBlock, GrainModel, Column>> =
+        columnsController(
+            initialList = data.model.executionBlocks,
+            initialContext = data.model,
+            onClick = { block, _ -> selected = block }
+        ) { block, previous ->
+            previous ?: ExecutionBlockDisplayController(page, block, data.model).wrap { controller ->
                 controller.onToggleEnabled = { enabled ->
-                    // the radio only changes the activation flag of the behaviour
+                    // the radio only changes the activation flag of the block
                     data = data.copy(
-                        model = data.model.updateBehaviour(controller.data, controller.data.copy(enabled = enabled))
+                        model = data.model.updateBlock(controller.data, controller.data.copy(enabled = enabled))
                     )
                 }
+                controller.onToggleMandatory = { mandatory ->
+                    data = data.copy(
+                        model = data.model.updateBlock(
+                            controller.data,
+                            controller.data.copy(
+                                probability = if (mandatory) 1.0 else PROBABILISTIC_DEFAULT
+                            )
+                        )
+                    )
+                }
+                controller.onMoveUp = { data = data.copy(model = data.model.moveBlock(controller.data, -1)) }
+                controller.onMoveDown = { data = data.copy(model = data.model.moveBlock(controller.data, 1)) }
                 controller.onDelete = {
-                    data = data.dropBehaviour(controller.data)
+                    data = data.copy(model = data.model.dropBlock(controller.data))
                     selected = null
+                }
+                controller.onAddBehaviour = {
+                    val behaviour = data.model.newBehaviour(page.i18n("Behaviour"))
+                    data = data.copy(
+                        model = data.model.updateBlock(
+                            controller.data,
+                            controller.data.copy(behaviours = controller.data.behaviours + behaviour)
+                        )
+                    )
+                    selected = behaviour
+                    editionTabPages.selectedPage = editionItem
+                }
+                controller.onAddModifier = {
+                    val modifier = data.model.newModifier(page.i18n("Modifier"))
+                    data = data.copy(
+                        model = data.model.updateBlock(
+                            controller.data,
+                            controller.data.copy(modifiers = controller.data.modifiers + modifier)
+                        )
+                    )
+                    selected = modifier
+                    editionTabPages.selectedPage = editionItem
+                }
+                controller.onSelect = { element -> selected = element }
+                controller.onToggleBehaviourEnabled = { behaviour, enabled ->
+                    // the radio only changes the activation flag, in the block and in the model
+                    val current = data.model.behaviours.firstOrNull { it.uuid == behaviour.uuid }
+                    if (current != null) {
+                        data = data.copy(
+                            model = data.model.updateBehaviourEverywhere(current, current.copy(enabled = enabled))
+                        )
+                    }
+                }
+                controller.onToggleModifierEnabled = { modifier, enabled ->
+                    val current = data.model.modifiers.firstOrNull { it.uuid == modifier.uuid }
+                    if (current != null) {
+                        data = data.copy(
+                            model = data.model.updateModifierEverywhere(current, current.copy(enabled = enabled))
+                        )
+                    }
                 }
                 Column(controller.container, size = ColumnSize.Full)
             }
         }
+
+    /**
+     * "+" of the behaviours of the first block: the behaviours are no longer a section of the
+     * explorer, they live inside the blocks. The tutorials point at that button.
+     */
+    val addBehaviourButton: Button
+        get() = ExecutionBlockRows.firstAddBehaviourButton() ?: addBlockButton
+
+    /** Row of a behaviour in the explorer (inside its block), for the tutorials. */
+    fun behaviourRow(name: String): HTMLElement? = ExecutionBlockRows.behaviourRow(name)
+
+    /** Row of the [index]th behaviour of the explorer, in block order (tutorials). */
+    fun behaviourRow(index: Int): HTMLElement? = ExecutionBlockRows.behaviourRow(index)
 
     val fieldsController: MultipleController<Field, Unit, Columns, Column, Controller<Field, Unit, Column>> =
         noContextColumnsController(
@@ -395,49 +484,8 @@ class ModelController(
         )
     }
 
-    val addModifierButton = iconButton(Icon("plus"), ElementColor.Primary, true, size = Size.Small) {
-        val modifier = data.model.newModifier(page.i18n("Modifier"))
-        this.data = data.copy(model = data.model.copy(modifiers = data.model.modifiers + modifier))
-        selected = modifier
-        editionTabPages.selectedPage = editionItem
-    }
-
-    val modifiersController:
-        MultipleController<SimulationModifier, GrainModel, Columns, Column, Controller<SimulationModifier, GrainModel, Column>> =
-        columnsController(
-            initialList = data.model.modifiers,
-            initialContext = data.model,
-            onClick = { modifier, _ -> selected = modifier }
-        ) { modifier, previous ->
-            previous ?: ModifierDisplayController(page, modifier, data.model).wrap { controller ->
-                controller.onDelete = {
-                    data = data.copy(model = data.model.dropModifier(controller.data))
-                    selected = null
-                }
-                controller.onEnabledChange = { enabled ->
-                    data = data.copy(
-                        model = data.model.updateModifier(controller.data, controller.data.copy(enabled = enabled))
-                    )
-                }
-                Column(controller.container, size = ColumnSize.Full)
-            }
-        }
-
-    // same section header as the grains, the fields and the behaviours (collapsible chevron)
-    val modifiersHeader = sectionHeader("sliders-h", "Simulation modifiers", modifiersController, addModifierButton)
-
-    // the modifiers only make sense in expert mode
-    private fun showModifiers(visible: Boolean) {
-        modifiersHeader.hidden = !visible
-        modifiersController.hidden = !visible
-    }
-
-    init {
-        showModifiers(expertMode)
-    }
-
     val grainsHeader = sectionHeader(grainIcon, "Grains", grainsController, addGrainButton)
-    val behavioursHeader = sectionHeader(behaviourIcon, "Behaviours", behavioursController, addBehaviourButton)
+    val blocksHeader = sectionHeader(executionBlockIcon, "Execution blocks", blocksController, addBlockButton)
     val fieldsHeader = sectionHeader(fieldIcon, "Fields", fieldsController, addFieldButton)
 
     val leftColumn = Column(
@@ -446,10 +494,8 @@ class ModelController(
         grainsController,
         fieldsHeader,
         fieldsController,
-        behavioursHeader,
-        behavioursController,
-        modifiersHeader,
-        modifiersController,
+        blocksHeader,
+        blocksController,
         problemsMessage,
         size = ColumnSize.S3
     ).apply {

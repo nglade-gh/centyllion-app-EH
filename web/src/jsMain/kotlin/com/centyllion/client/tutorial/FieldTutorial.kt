@@ -90,7 +90,7 @@ class FieldTutorial(
         ),
         TutorialStep(
             i18n("Select the behavior"), listOf(span(i18n("Let's constrain the division with the 'sugar' field."))),
-            { page.modelController.behavioursController.dataControllers.first().root },
+            { page.modelController.behaviourRow(0) ?: page.modelController.addBehaviourButton.root },
             { page.modelController.editorController is BehaviourEditController }
         ),
         TutorialStep(

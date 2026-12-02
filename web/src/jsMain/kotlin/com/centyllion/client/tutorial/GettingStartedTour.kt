@@ -264,7 +264,7 @@ class GettingStartedTour(
                 p(
                     i18n(
                         "The left column lists what the model contains: Agents (the grains), Fields " +
-                            "and Behaviours, then Simulation modifiers in expert mode."
+                            "and Execution blocks, which hold the Behaviours and the Simulation modifiers."
                     )
                 ),
                 p(
