@@ -132,7 +132,12 @@ class Simulator(
     /** Ages used for reading during a step (incremented copy in parallel mode). */
     private val readAges: IntArray get() = if (parallelUpdate && inStep) nextAges else ages
 
-    val currentAgents get() = if (step == 0) initialAgents else agents
+    /**
+     * Grid as read by the behaviours. Before the first step the initial grid is the reference
+     * (a rewind restores it); *during* a step the working grid is, so that a second execution
+     * block sees the transformations of the first one instead of the pristine state.
+     */
+    val currentAgents get() = if (step == 0 && !inStep) initialAgents else agents
 
     val fieldMaxId = model.fields.maxOfOrNull { it.id } ?: 0
 
@@ -545,15 +550,15 @@ class Simulator(
             for (i in nextAgents.indices) {
                 if (nextAgents[i] >= 0) nextAges[i] += 1
             }
-            inStep = true
         }
 
+        // the step flag is on in both modes: the behaviours must read the working grid, not
+        // the pristine one, so that a second execution block sees the first one's effects
+        inStep = true
         try {
             return oneStepInternal()
         } finally {
-            if (parallelUpdate) {
-                inStep = false
-            }
+            inStep = false
         }
     }
 
@@ -575,22 +580,53 @@ class Simulator(
         // if an agent doesn't contain any applicable behavior it will have an empty list.
         // if an agent can't move and doesn't contain any applicable behavior, it won't be present in the map
         // filters behaviors that are concurrent to preserve the matter
-        val toExecute: Collection<ApplicableBehavior> = if (shouldParallelize()) {
-            val all = mutableMapOf<Int, MutableList<ApplicableBehavior>>()
-            runParallelStep(all, currentCount, currentFieldAmounts, dead, fieldArrays, nextFieldArrays)
-            resolveConflicts(all, random)
-        } else {
-            val context = mainContext
-            sequentialCollector.reset()
-            for (i in 0 until simulation.dataSize) {
-                processCell(
-                    i, context, sequentialCollector, currentCount, currentFieldAmounts, dead,
-                    random, fieldArrays, nextFieldArrays
-                )
+        // Execution blocks run one after the other, each pass covering the whole grid:
+        // their order is the order of the model. A single implicit block keeps the
+        // historical path (one pass, every behaviour, same random draws).
+        val blocks = runnableBlocks()
+        // every behaviour applied during the step, passes taken in order
+        val executed = mutableListOf<ApplicableBehavior>()
+
+        fun runPass(mask: BooleanArray?, first: Boolean, last: Boolean) {
+            behaviourMask = mask
+            firstPass = first
+            lastPass = last
+            try {
+                val toExecute: Collection<ApplicableBehavior> = if (shouldParallelize()) {
+                    val all = mutableMapOf<Int, MutableList<ApplicableBehavior>>()
+                    runParallelStep(all, currentCount, currentFieldAmounts, dead, fieldArrays, nextFieldArrays)
+                    resolveConflicts(all, random)
+                } else {
+                    val context = mainContext
+                    sequentialCollector.reset()
+                    for (i in 0 until simulation.dataSize) {
+                        processCell(
+                            i, context, sequentialCollector, currentCount, currentFieldAmounts, dead,
+                            random, fieldArrays, nextFieldArrays
+                        )
+                    }
+                    sequentialCollector.resolve(random)
+                }
+                toExecute.forEach { it.apply(this) }
+                executed.addAll(toExecute)
+            } finally {
+                behaviourMask = null
+                firstPass = true
+                lastPass = true
             }
-            sequentialCollector.resolve(random)
         }
-        toExecute.forEach { it.apply(this) }
+
+        when {
+            // a model built in code may carry no block at all: the historical single pass
+            model.executionBlocks.isEmpty() -> runPass(null, true, true)
+            // blocks exist but none runs this step: the step still ages, kills and diffuses
+            blocks.isEmpty() -> runPass(BooleanArray(allBehaviours.size), true, true)
+            blocks.size == 1 && model.hasImplicitBlock -> runPass(null, true, true)
+            else -> blocks.forEachIndexed { index, block ->
+                runPass(behaviourMaskFor(block, includeMoves = index == blocks.lastIndex),
+                    index == 0, index == blocks.lastIndex)
+            }
+        }
 
         // stores count for each grain
         for (slot in currentCount.indices) {
@@ -630,18 +666,76 @@ class Simulator(
         // likewise, a control request belongs to the step that emitted it: a loop that did not
         // consume the previous one must not accumulate it
         clearControlRequests()
-        applyModifiers()
+        applyModifiers(blocks)
 
         // count a step
         step += 1
 
-        return toExecute to dead
+        return executed to dead
+    }
+
+    /** Blocks that run on this step: active, non-empty, probability won, predicate true. */
+    private fun runnableBlocks(): List<ExecutionBlock> =
+        model.executionBlocks.filter { block ->
+            block.executable &&
+                    (block.behaviours.isNotEmpty() || block.modifiers.isNotEmpty()) &&
+                    // the draw is made once per step, for the whole grid
+                    !(block.probability < 1.0 && random.nextDouble(0) >= block.probability) &&
+                    blockHolds(block)
+        }
+
+    /**
+     * Global predicate of a block: same answer for every cell of the grid, evaluated with the
+     * step, the grid size and the global state helpers (agent(x, y), count(id, x, y),
+     * field(id, x, y)), exactly like the condition of a modifier.
+     */
+    private fun blockHolds(block: ExecutionBlock): Boolean {
+        val formula = block.formula
+        if (formula.isBlank()) return true
+        val evaluator = mainContext.evaluator
+        evaluator.absoluteCoordinates = true
+        evaluator.stateTestsAllowed = true
+        evaluator.step = step.v
+        val holds = runCatching {
+            evaluator.evaluate(parsedBlockConditions.getOrPut(block) { formula.parseExpression() }).boolean
+        }.getOrDefault(false)
+        evaluator.absoluteCoordinates = false
+        evaluator.stateTestsAllowed = false
+        return holds
+    }
+
+    /**
+     * Behaviours a block owns, as a mask over [allBehaviours]. The auto-generated move
+     * behaviours of the grains belong to the block that runs last: mobility is a property of
+     * the grain, not of a block, and it must happen exactly once per step.
+     */
+    private fun behaviourMaskFor(block: ExecutionBlock, includeMoves: Boolean): BooleanArray {
+        val mask = BooleanArray(allBehaviours.size)
+        val owned = block.behaviours.mapTo(HashSet()) { it.uuid }
+        for (index in allBehaviours.indices) {
+            val behaviour = allBehaviours[index]
+            mask[index] = owned.contains(behaviour.uuid) ||
+                    (includeMoves && model.behaviours.none { it.uuid == behaviour.uuid })
+        }
+        return mask
     }
 
     /** True when the per-cell work should be executed on multiple threads.
      *  Requires the parallel update mode (double buffering) and a large enough grid. */
     private fun shouldParallelize(): Boolean =
         parallelUpdate && simulation.dataSize >= 10_000
+
+    /** Behaviours allowed in the current pass: null means every behaviour (single block). */
+    private var behaviourMask: BooleanArray? = null
+
+    /** True for the first pass of a step: deaths, ageing and counters are counted once. */
+    private var firstPass = true
+
+    /** True for the last pass of a step: the fields are computed once, after every block. */
+    private var lastPass = true
+
+    /** Parsed predicates of the execution blocks, cached between steps. */
+    private val parsedBlockConditions = mutableMapOf<ExecutionBlock, com.centyllion.expression.Expression>()
 
     /** Result of processing one block of cells. */
     private data class BlockResult(
@@ -870,14 +964,20 @@ class Simulator(
         val grain = grainAtIndex(i)
         cell.grain = grain
         if (grain != null) {
-            // does the grain dies ?
-            if (grain.halfLife > 0.0 && random.nextDouble(i) <= grain.deathProbability) {
-                // it dies, doesn't count
-                transform(i, i, null)
-                dead.add(i)
-            } else {
-                currentCount[grainSlot[grain.id]] += 1
-                ageGrain(i)
+            var alive = true
+            // a step counts its deaths and its ages once, whatever the number of blocks
+            if (firstPass) {
+                if (grain.halfLife > 0.0 && random.nextDouble(i) <= grain.deathProbability) {
+                    // it dies, doesn't count
+                    transform(i, i, null)
+                    dead.add(i)
+                    alive = false
+                } else {
+                    currentCount[grainSlot[grain.id]] += 1
+                    ageGrain(i)
+                }
+            }
+            if (alive) {
                 cell.age = ageAtIndex(i)
 
                 val candidates = behaviourIndexes[grain.id + 1]
@@ -886,6 +986,7 @@ class Simulator(
                     val applicable = ArrayList<Int>(4)
                     for (bi in candidates) {
                         if (!runtimeEnabled[bi]) continue
+                        if (behaviourMask?.get(bi) == false) continue
                         if (allBehaviours[bi].applicable(cell) && random.nextDouble(i) < speedOf[bi]) {
                             applicable.add(bi)
                         }
@@ -905,6 +1006,7 @@ class Simulator(
             val applicable = ArrayList<Int>(2)
             for (bi in behaviourIndexes[0]) {
                 if (!runtimeEnabled[bi]) continue
+                if (behaviourMask?.get(bi) == false) continue
                 if (allBehaviours[bi].applicable(cell) && random.nextDouble(i) < speedOf[bi]) {
                     applicable.add(bi)
                 }
@@ -914,6 +1016,9 @@ class Simulator(
                 applyBehaviour(i, cell, behaviour, collector, random, 0)
             }
         }
+
+        // fields are computed once, after the last block: the passes share one step
+        if (!lastPass) return
 
         // compute fields values for step
         // count() in field formulas: number of agents in the 8 adjacent cells
@@ -1061,18 +1166,24 @@ class Simulator(
      * Applies the simulation modifiers: each one is evaluated **once per step**, outside any
      * cell, and executes its meta-actions when its condition holds.
      */
-    private fun applyModifiers() {
-        if (model.modifiers.isEmpty()) return
+    private fun applyModifiers(blocks: List<ExecutionBlock>) {
+        // the modifiers of the blocks that ran this step, in block order; a model without
+        // blocks keeps its own list, so files written before blocks still run
+        val modifiers = if (blocks.isEmpty()) model.modifiers else blocks.flatMap { it.modifiers }
+        if (modifiers.isEmpty()) return
         val evaluator = mainContext.evaluator
         evaluator.absoluteCoordinates = true
         // the condition of a modifier is the only place where the state tests are allowed
         evaluator.stateTestsAllowed = true
         evaluator.step = step.v
         try {
-            for (modifierIndex in model.modifiers.indices) {
-                val modifier = model.modifiers[modifierIndex]
+            for (modifierIndex in modifiers.indices) {
+                val modifier = modifiers[modifierIndex]
                 // Use(id) / Unuse(id) drive this state; the model gives the initial value
-                if (!runtimeModifierEnabled[modifierIndex]) continue
+                val runtimeIndex = model.modifiers.indexOfFirst { it.uuid == modifier.uuid }
+                if (runtimeIndex >= 0 && runtimeIndex < runtimeModifierEnabled.size &&
+                    !runtimeModifierEnabled[runtimeIndex]
+                ) continue
                 // probability drawn once per step, like the behaviour probabilities
                 if (modifier.probability < 1.0 && random.nextDouble(0) >= modifier.probability) continue
                 val condition = modifier.formula

@@ -630,6 +630,8 @@ data class Behaviour(
  */
 @Serializable
 data class ExecutionBlock(
+    /** Identity of the block in the explorer and in the editor; 0 for a block created before ids. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val id: Int = 0,
     val name: String = "",
     val description: String = "",
     /** Unchecked: the block is never executed (same as a probability of 0). */
@@ -644,6 +646,8 @@ data class ExecutionBlock(
     val fieldPredicates: List<Pair<Int, Predicate<Float>>> = emptyList(),
     /** 0..n behaviours, executed without any priority among themselves. */
     val behaviours: List<Behaviour> = emptyList(),
+    /** 0..n simulation modifiers, applied once when the block runs, outside any cell. */
+    val modifiers: List<SimulationModifier> = emptyList(),
 ) {
     /** True when the block may be executed at all (enabled and probability above 0). */
     val executable: Boolean get() = enabled && probability > 0.0
@@ -727,9 +731,10 @@ data class GrainModel(
      * state of a freshly created model. Idempotent: calling it twice changes nothing.
      */
     fun migrated(): GrainModel {
-        if (executionBlocks.any { it.behaviours.isNotEmpty() }) return this
+        if (executionBlocks.any { it.behaviours.isNotEmpty() || it.modifiers.isNotEmpty() }) return this
         return when {
-            behaviours.isNotEmpty() -> copy(executionBlocks = listOf(ExecutionBlock(behaviours = behaviours)))
+            behaviours.isNotEmpty() || modifiers.isNotEmpty() ->
+                copy(executionBlocks = listOf(ExecutionBlock(behaviours = behaviours, modifiers = modifiers)))
             executionBlocks.isEmpty() -> copy(executionBlocks = listOf(ExecutionBlock()))
             else -> this
         }
@@ -743,7 +748,21 @@ data class GrainModel(
     val hasImplicitBlock: Boolean
         get() = executionBlocks.size == 1 &&
                 executionBlocks[0].isTrivial &&
-                executionBlocks[0].behaviours.map { it.uuid } == behaviours.map { it.uuid }
+                executionBlocks[0].behaviours.map { it.uuid } == behaviours.map { it.uuid } &&
+                executionBlocks[0].modifiers.map { it.uuid } == modifiers.map { it.uuid }
+
+    /**
+     * Copy whose flat lists are the concatenation of the blocks, in block order: [behaviours]
+     * and [modifiers] stay the reference lists of the file, which readers without execution
+     * blocks (NetBioDyn Forever) still read. The blocks decide the execution order; the flat
+     * lists are what gets written.
+     */
+    fun syncedFromBlocks(): GrainModel =
+        if (executionBlocks.isEmpty()) this
+        // behaviours stay the reference list of the file (a block may legitimately miss one:
+        // the file must then say so, not hide it); modifiers now live in the blocks only, so
+        // they are rebuilt from them, in block order
+        else copy(modifiers = executionBlocks.flatMap { it.modifiers }.distinctBy { it.uuid })
 
     /**
      * Copy to encode: an implicit block is left out of the file, so that a project with a
@@ -751,8 +770,10 @@ data class GrainModel(
      * execution blocks, and stays readable by the previous readers. Loading it back
      * re-creates the same block through [migrated], so the round trip is stable.
      */
-    fun forSerialization(): GrainModel =
-        if (hasImplicitBlock) copy(executionBlocks = emptyList()) else this
+    fun forSerialization(): GrainModel {
+        val synced = syncedFromBlocks()
+        return if (synced.hasImplicitBlock) synced.copy(executionBlocks = emptyList()) else synced
+    }
 
     val label: String
         get() = when {
