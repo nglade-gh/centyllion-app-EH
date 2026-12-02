@@ -648,14 +648,14 @@ data class ExecutionBlock(
     val behaviours: List<Behaviour> = emptyList(),
     /** 0..n simulation modifiers, applied once when the block runs, outside any cell. */
     val modifiers: List<SimulationModifier> = emptyList(),
-) : ModelElement {
-
     /**
-     * Identity for the explorer and the editor. Kept out of the constructor on purpose: it is
-     * not part of the data, so two blocks holding the same content stay equal — the serialized
-     * round trip and the comparisons of the tests rely on that.
+     * Identity of the block in the explorer and in the editors. It is a constructor parameter,
+     * like the other model elements, so a copy (`copy(name = …)`) keeps the identity that the
+     * selection and the callbacks of the editor rely on. It is never written in the file and is
+     * re-created on load.
      */
-    @Transient override val uuid: Uuid = uuid4()
+    @Transient override val uuid: Uuid = uuid4(),
+) : ModelElement {
 
     /** True when the block may be executed at all (enabled and probability above 0). */
     val executable: Boolean get() = enabled && probability > 0.0
@@ -736,16 +736,27 @@ data class GrainModel(
      * behaviour then becomes the content of a single block (enabled, probability 1), which
      * reproduces exactly the previous behaviour because the simulator still reads
      * [behaviours]. A model without any behaviour still gets one empty block, which is the
-     * state of a freshly created model. Idempotent: calling it twice changes nothing.
+     * state of a freshly created model. A file whose blocks hold the behaviours but whose
+     * modifiers are still flat gets those modifiers back in its last block. Idempotent: calling
+     * it twice changes nothing.
      */
     fun migrated(): GrainModel {
-        if (executionBlocks.any { it.behaviours.isNotEmpty() || it.modifiers.isNotEmpty() }) return this
-        return when {
+        val blocksHoldSomething = executionBlocks.any { it.behaviours.isNotEmpty() || it.modifiers.isNotEmpty() }
+        if (!blocksHoldSomething) return when {
             behaviours.isNotEmpty() || modifiers.isNotEmpty() ->
                 copy(executionBlocks = listOf(ExecutionBlock(behaviours = behaviours, modifiers = modifiers)))
             executionBlocks.isEmpty() -> copy(executionBlocks = listOf(ExecutionBlock()))
             else -> this
         }
+
+        // A file may carry blocks for the behaviours only, its modifiers still flat (the
+        // distributed models written while the modifiers were not yet in the blocks). Such a
+        // modifier belongs to no block: it would never run, and the explorer could not show it.
+        // It joins the last block, where it ran before the blocks existed, after the behaviours.
+        if (modifiers.isEmpty() || executionBlocks.any { it.modifiers.isNotEmpty() }) return this
+        val blocks = executionBlocks.toMutableList()
+        blocks[blocks.lastIndex] = blocks.last().copy(modifiers = modifiers)
+        return copy(executionBlocks = blocks)
     }
 
     /**

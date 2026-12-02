@@ -109,9 +109,16 @@ class ExecutionBlockTest {
         assertTrue(text.contains("Croissance"))
 
         val reloaded = json.decodeFromString(ModelAndSimulation.serializer(), text).migrated()
-        // block parameters, then the behaviour names each block owns (uuid is transient)
-        val strip: (ExecutionBlock) -> ExecutionBlock = { it.copy(behaviours = emptyList()) }
-        assertEquals(model.executionBlocks.map(strip), reloaded.model.executionBlocks.map(strip))
+        // block parameters (the identity is not part of the file: it is re-created on load),
+        // then the behaviour names each block owns
+        assertEquals(
+            model.executionBlocks.map { listOf(it.id, it.name, it.description, it.enabled, it.probability, it.formula) },
+            reloaded.model.executionBlocks.map { listOf(it.id, it.name, it.description, it.enabled, it.probability, it.formula) }
+        )
+        assertEquals(
+            model.executionBlocks.map { block -> block.agePredicates },
+            reloaded.model.executionBlocks.map { block -> block.agePredicates }
+        )
         assertEquals(
             model.executionBlocks.map { block -> block.behaviours.map { it.name } },
             reloaded.model.executionBlocks.map { block -> block.behaviours.map { it.name } }
@@ -208,5 +215,31 @@ class ExecutionBlockTest {
         val text = encodeForFile(model)
         assertFalse(text.contains("executionBlocks"))
         assertTrue(json.decodeFromString(ModelAndSimulation.serializer(), text).migrated().model.hasImplicitBlock)
+    }
+
+    @Test
+    fun testFlatModifiersOfABlockFileJoinTheLastBlock() {
+        // a distributed model written while the modifiers were still flat, with blocks for the
+        // behaviours: the modifier belongs to no block, so it would never run, and the explorer
+        // could not show it. It joins the last block, where it ran before the blocks existed.
+        val base = dendriteModel()
+        val modifier = SimulationModifier(
+            name = "Translation", id = 0, formula = "step == 3", actions = "Erase(0)"
+        )
+        val model = base.copy(
+            modifiers = listOf(modifier),
+            executionBlocks = listOf(
+                ExecutionBlock(behaviours = base.behaviours.take(1)),
+                ExecutionBlock(name = "Second", behaviours = base.behaviours.drop(1))
+            )
+        )
+
+        val migrated = model.migrated()
+
+        assertEquals(listOf(modifier), migrated.executionBlocks.last().modifiers, "the flat modifiers join the last block")
+        assertTrue(migrated.executionBlocks.first().modifiers.isEmpty())
+        assertEquals(migrated, migrated.migrated(), "migration is idempotent")
+        // the flat list is what the file keeps, and it still holds the modifier
+        assertEquals(migrated.modifiers, model.modifiers)
     }
 }
