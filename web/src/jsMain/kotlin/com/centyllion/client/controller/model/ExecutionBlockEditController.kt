@@ -30,7 +30,11 @@ class ExecutionBlockEditController(
     /** Builds a behaviour of this model, with a free identifier and a free name. */
     var onNewBehaviour: () -> Behaviour = { initialContext.newBehaviour(page.i18n("Behaviour")) },
     /** Builds a modifier of this model, with a free identifier and a free name. */
-    var onNewModifier: () -> SimulationModifier = { initialContext.newModifier(page.i18n("Modifier")) }
+    var onNewModifier: () -> SimulationModifier = { initialContext.newModifier(page.i18n("Modifier")) },
+    /** Builds the copy of a behaviour: new identifier, name suffixed with its copy number. */
+    var onDuplicateBehaviour: (Behaviour) -> Behaviour = { it },
+    /** Builds the copy of a modifier: new identifier, name suffixed with its copy number. */
+    var onDuplicateModifier: (SimulationModifier) -> SimulationModifier = { it }
 ) : Controller<ExecutionBlock, GrainModel, Div> {
 
     override var data: ExecutionBlock by observable(initialData) { _, old, new ->
@@ -122,11 +126,26 @@ class ExecutionBlockEditController(
     private fun emptyRow() = p(page.i18n("No element: use the + button of the section."))
         .apply { root.classList.add("is-size-7", "has-text-grey") }
 
-    private fun row(icon: String, name: String, id: Int, remove: () -> Unit, edit: () -> Unit) = Div(
+    /**
+     * One line of the two sections: name and identifier, then the buttons that act on it —
+     * up, down (the order of the modifiers is the execution order), duplicate, remove, edit.
+     */
+    private fun row(
+        visual: BulmaElement, name: String, id: Int,
+        upEnabled: Boolean, downEnabled: Boolean,
+        up: () -> Unit, down: () -> Unit, duplicate: () -> Unit, remove: () -> Unit, edit: () -> Unit
+    ) = Div(
         Level(
-            left = listOf(Icon(icon), Label("$name ($id)")),
+            left = listOf(visual, Label("$name ($id)")),
             right = listOf(
-                iconButton(Icon("times", Size.Small), ElementColor.Danger, true, size = Size.Small) { remove() },
+                iconButton(Icon("arrow-up", Size.Small), ElementColor.None, true, size = Size.Small) { up() }
+                    .apply { disabled = !upEnabled },
+                iconButton(Icon("arrow-down", Size.Small), ElementColor.None, true, size = Size.Small) { down() }
+                    .apply { disabled = !downEnabled },
+                iconButton(Icon("copy", Size.Small), ElementColor.Info, true, size = Size.Small) { duplicate() }
+                    .apply { root.title = page.i18n("Duplicate") },
+                iconButton(Icon("times", Size.Small), ElementColor.Danger, true, size = Size.Small) { remove() }
+                    .apply { root.title = page.i18n("Remove") },
                 textButton(page.i18n("Edit"), rounded = true, color = ElementColor.Primary, size = Size.Small) { edit() }
             ),
             mobile = true
@@ -136,17 +155,44 @@ class ExecutionBlockEditController(
         root.style.padding = "0.15rem 0"
     }
 
+    /** Moves an element of [list] by [offset]; out of range, nothing moves. */
+    private fun <T> moved(list: List<T>, index: Int, offset: Int): List<T> {
+        val target = index + offset
+        if (index !in list.indices || target !in list.indices) return list
+        val copy = list.toMutableList()
+        copy.add(target, copy.removeAt(index))
+        return copy
+    }
+
     private fun rebuildLists() {
         behavioursBody.body = if (data.behaviours.isEmpty()) listOf(emptyRow())
-        else data.behaviours.map { behaviour ->
-            row(behaviourIcon, behaviour.name, behaviour.id,
+        else data.behaviours.mapIndexed { index, behaviour ->
+            row(reactionView(page, context, behaviour), behaviour.name, behaviour.id,
+                upEnabled = index > 0, downEnabled = index < data.behaviours.lastIndex,
+                up = { this.data = this.data.copy(behaviours = moved(this.data.behaviours, index, -1)) },
+                down = { this.data = this.data.copy(behaviours = moved(this.data.behaviours, index, 1)) },
+                duplicate = {
+                    val copy = onDuplicateBehaviour(behaviour)
+                    val list = this.data.behaviours.toMutableList()
+                    list.add(index + 1, copy)
+                    this.data = this.data.copy(behaviours = list)
+                },
                 remove = { this.data = this.data.copy(behaviours = this.data.behaviours.filter { it.uuid != behaviour.uuid }) },
                 edit = { onEditElement(behaviour) })
         }
 
         modifiersBody.body = if (data.modifiers.isEmpty()) listOf(emptyRow())
-        else data.modifiers.map { modifier ->
-            row("sliders-h", modifier.name, modifier.id,
+        else data.modifiers.mapIndexed { index, modifier ->
+            row(Icon("sliders-h", Size.Small), modifier.name, modifier.id,
+                upEnabled = index > 0, downEnabled = index < data.modifiers.lastIndex,
+                up = { this.data = this.data.copy(modifiers = moved(this.data.modifiers, index, -1)) },
+                down = { this.data = this.data.copy(modifiers = moved(this.data.modifiers, index, 1)) },
+                duplicate = {
+                    val copy = onDuplicateModifier(modifier)
+                    val list = this.data.modifiers.toMutableList()
+                    list.add(index + 1, copy)
+                    this.data = this.data.copy(modifiers = list)
+                },
                 remove = { this.data = this.data.copy(modifiers = this.data.modifiers.filter { it.uuid != modifier.uuid }) },
                 edit = { onEditElement(modifier) })
         }

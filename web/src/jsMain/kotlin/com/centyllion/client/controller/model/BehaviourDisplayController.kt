@@ -114,27 +114,8 @@ class BehaviourDisplayController(val page: BulmaPage, behaviour: Behaviour, mode
 
     override val container = Box(header, grains)
 
-    fun grainIcon(id: Int) = when {
-        // a wildcard reactive has no grain: show it distinctly from an empty cell
-        id == ANY_AGENT -> Icon("asterisk").apply {
-            root.style.color = "#7a7a7a"
-            root.title = page.i18n("Any agent")
-        }
-        else -> context.grainForId(id).let {
-            if (it != null) Icon(it.icon).apply { root.style.color = it.color } else Icon("times-circle")
-        }
-    }
-
-    fun grainIcons(mainId: Int, reactionIds: List<Int>) = (listOf(mainId) + reactionIds)
-        .map { grainIcon(it) }.fold(emptyList<Icon>()) { a, e ->
-            if (a.isNotEmpty()) a + Icon("plus", color = TextColor.GreyLight) + e else a + e
-        }
-
-    private fun grains(): List<BulmaElement> {
-        val reactives = grainIcons(data.mainReactiveId, data.reaction.map { it.reactiveId }).toTypedArray()
-        val products = grainIcons(data.mainProductId, data.reaction.map { it.productId }).toTypedArray()
-        return listOf(Div(*reactives)) + Icon("arrow-right", color = TextColor.Primary) + Div(*products)
-    }
+    // the miniature of the reaction is shared with the sub-rows of the execution blocks
+    private fun grains(): List<BulmaElement> = listOf(reactionView(page, context, data))
 
     override fun refresh() {
         titleLabel.text = "${data.name} (${data.id})"

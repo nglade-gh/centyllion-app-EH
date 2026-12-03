@@ -44,6 +44,8 @@ class ModelController(
                 fieldsController.data = data.model.fields.filtered(searchController.data)
                 blocksController.context = data.model
                 blocksController.data = data.model.executionBlocks.filtered(searchController.data)
+                behavioursController.context = data.model
+                behavioursController.data = data.model.behaviours.filtered(searchController.data)
                 grainsController.context = data.model
                 grainsController.data = data.model.grains.filtered(searchController.data)
                 simulationController.context = data.model
@@ -103,12 +105,19 @@ class ModelController(
             askAboutPredicates(behaviourEditor)
             return@observable
         }
+        // the normal mode knows a single mandatory block: leaving the expert mode on a model
+        // that has several blocks would silently change what runs, so it is asked first
+        if (!new && !data.model.isSingleMandatoryBlock()) {
+            askAboutBlocks()
+            return@observable
+        }
         applyExpertMode(new)
     }
 
     /** Applies the expert mode to the current editor (graphical predicates already handled). */
     private fun applyExpertMode(value: Boolean) {
         refreshFieldPanels()
+        refreshExplorerSections(value)
         when (val c = editorController) {
             is BehaviourEditController -> c.expertMode = value
             is GrainEditController -> c.expertMode = value
@@ -141,6 +150,90 @@ class ModelController(
         )
 
         page.modalDialog(page.i18n("Expert mode"), body, clear, convert, cancel)
+    }
+
+    /**
+     * Leaving the expert mode on a model that uses execution blocks: the normal mode shows one
+     * mandatory block holding everything, so the names, the predicates, the probabilities and
+     * the order of the blocks are lost. The user chooses, nothing is converted silently.
+     */
+    private fun askAboutBlocks() {
+        val merge = Button(page.i18n("Merge into one block"), color = ElementColor.Warning) {
+            data = data.copy(model = data.model.asSingleMandatoryBlock())
+            applyExpertMode(false)
+        }
+        val cancel = Button(page.i18n("Stay in expert mode")) {
+            revertingExpertMode = true
+            expertMode = true
+            onExpertModeRefused()
+        }.apply { root.style.marginLeft = "1.5rem" }
+
+        val body = listOf(
+            p(page.i18n("This model uses execution blocks: their names, predicates, probabilities and order decide what runs. The normal mode shows a single mandatory block holding every behaviour, so merging loses those settings."))
+        )
+        page.modalDialog(page.i18n("Execution blocks"), body, merge, cancel)
+    }
+
+    /** The two explorers: blocks and modifiers in expert mode, the plain behaviours otherwise. */
+    private fun refreshExplorerSections(expert: Boolean) {
+        blocksHeader.hidden = !expert
+        blocksController.hidden = !expert
+        behavioursHeader.hidden = expert
+        behavioursController.hidden = expert
+    }
+
+    private fun blockLabel(block: ExecutionBlock): String =
+        "${block.name.ifBlank { page.i18n("Execution block") }} (${block.id})"
+
+    /**
+     * Dialog opened by the arrow button of a row of the sub-list: move the element to another
+     * block (it keeps its identifier) or copy it there (new identifier, copy name). One pair of
+     * buttons per other block, so the destination is named before anything happens.
+     */
+    private fun transferDialog(element: ModelElement, owner: ExecutionBlock) {
+        val others = data.model.executionBlocks.filter { it.uuid != owner.uuid }
+        if (others.isEmpty()) {
+            page.modalDialog(
+                page.i18n("Move or copy"),
+                listOf(p(page.i18n("This model has a single execution block: add another one to move or copy an element."))),
+                Button(page.i18n("Close"), color = ElementColor.Primary) { }
+            )
+            return
+        }
+
+        val name = when (element) {
+            is Behaviour -> element.name
+            is SimulationModifier -> element.name
+            else -> ""
+        }
+
+        fun inBlock(block: ExecutionBlock) = when (element) {
+            is Behaviour -> data.model.moveBehaviourTo(owner, element, block)
+            is SimulationModifier -> data.model.moveModifierTo(owner, element, block)
+            else -> data.model
+        }
+
+        fun copiedIn(block: ExecutionBlock) = when (element) {
+            is Behaviour -> data.model.copyBehaviourTo(element, block)
+            is SimulationModifier -> data.model.copyModifierTo(element, block)
+            else -> data.model
+        }
+
+        val buttons = others.flatMap { block ->
+            listOf(
+                Button("→ ${blockLabel(block)}", color = ElementColor.Warning, size = Size.Small) {
+                    data = data.copy(model = inBlock(block))
+                },
+                Button("+ ${blockLabel(block)}", color = ElementColor.Primary, size = Size.Small) {
+                    data = data.copy(model = copiedIn(block))
+                }
+            )
+        } + Button(page.i18n("Close"), size = Size.Small) { }
+
+        val body = listOf<BulmaElement>(
+            p(page.i18n("Move %0 (same identifier) to a block, or copy it there (new identifier, name numbered like %1). The buttons are named after the destination block.", name, "$name (2)"))
+        )
+        page.modalDialog(page.i18n("Move or copy"), body, *buttons.toTypedArray())
     }
 
     /**
@@ -212,9 +305,10 @@ class ModelController(
                 }
 
                 is SimulationModifier -> ModifierEditController(newSelection, data.model, page) { _, new, _ ->
-                    // same rule: the editor never writes enabled nor id back
+                    // the identifier belongs to the model, the activation does not: the switch of
+                    // the editor is the one the user means when they say "inactive"
                     val current = data.model.modifiers.firstOrNull { it.uuid == new.uuid }
-                    val merged = if (current != null) new.copy(id = current.id, enabled = current.enabled) else new
+                    val merged = if (current != null) new.copy(id = current.id) else new
                     data = data.copy(
                         model = data.model.updateModifierEverywhere(current ?: new, merged)
                     )
@@ -235,7 +329,9 @@ class ModelController(
                     },
                     onEditElement = { element -> selected = element },
                     onNewBehaviour = { data.model.newBehaviour(page.i18n("Behaviour")) },
-                    onNewModifier = { data.model.newModifier(page.i18n("Modifier")) }
+                    onNewModifier = { data.model.newModifier(page.i18n("Modifier")) },
+                    onDuplicateBehaviour = { data.model.duplicateBehaviour(it) },
+                    onDuplicateModifier = { data.model.duplicateModifier(it) }
                 )
 
                 else -> null
@@ -299,6 +395,7 @@ class ModelController(
         fieldsController.data = data.model.fields.filtered(filter)
         grainsController.data = data.model.grains.filtered(filter)
         blocksController.data = data.model.executionBlocks.filtered(filter)
+        behavioursController.data = data.model.behaviours.filtered(filter)
     }
 
     val addFieldButton = iconButton(Icon("plus"), ElementColor.Primary, true, size = Size.Small) {
@@ -341,6 +438,42 @@ class ModelController(
                 Column(controller, size = ColumnSize.Full)
             }
         }
+
+    /**
+     * Normal mode: the behaviours as a plain list, as in NetBioDyn Forever. The single
+     * mandatory block that holds them is an engine detail the user does not see; every edit
+     * here is written to the block as well (see [addBehaviourToSingleBlock] and
+     * [dropBehaviourEverywhere]).
+     */
+    val behavioursController: MultipleController<Behaviour, GrainModel, Columns, Column, Controller<Behaviour, GrainModel, Column>> =
+        columnsController(
+            initialList = data.model.behaviours,
+            initialContext = data.model,
+            onClick = { behaviour, _ -> selected = behaviour }
+        ) { behaviour, previous ->
+            previous ?: BehaviourDisplayController(page, behaviour, data.model).wrap { controller ->
+                controller.onToggleEnabled = { enabled ->
+                    val current = data.model.behaviours.firstOrNull { it.uuid == controller.data.uuid }
+                    if (current != null) {
+                        data = data.copy(
+                            model = data.model.updateBehaviourEverywhere(current, current.copy(enabled = enabled))
+                        )
+                    }
+                }
+                controller.onDelete = {
+                    data = data.copy(model = data.model.dropBehaviourEverywhere(controller.data))
+                    selected = null
+                }
+                Column(controller.container, size = ColumnSize.Full)
+            }
+        }
+
+    val normalBehaviourAddButton = iconButton(Icon("plus"), ElementColor.Primary, true, size = Size.Small) {
+        val behaviour = data.model.newBehaviour(page.i18n("Behaviour"))
+        data = data.copy(model = data.model.addBehaviourToSingleBlock(behaviour))
+        selected = behaviour
+        editionTabPages.selectedPage = editionItem
+    }
 
     val blocksController: MultipleController<ExecutionBlock, GrainModel, Columns, Column, Controller<ExecutionBlock, GrainModel, Column>> =
         columnsController(
@@ -394,6 +527,8 @@ class ModelController(
                     editionTabPages.selectedPage = editionItem
                 }
                 controller.onSelect = { element -> selected = element }
+                controller.onTransferBehaviour = { behaviour -> transferDialog(behaviour, controller.data) }
+                controller.onTransferModifier = { modifier -> transferDialog(modifier, controller.data) }
                 controller.onToggleBehaviourEnabled = { behaviour, enabled ->
                     // the radio only changes the activation flag, in the block and in the model
                     val current = data.model.behaviours.firstOrNull { it.uuid == behaviour.uuid }
@@ -420,7 +555,8 @@ class ModelController(
      * explorer, they live inside the blocks. The tutorials point at that button.
      */
     val addBehaviourButton: Button
-        get() = ExecutionBlockRows.firstAddBehaviourButton() ?: addBlockButton
+        get() = if (expertMode) (ExecutionBlockRows.firstAddBehaviourButton() ?: addBlockButton)
+        else normalBehaviourAddButton
 
     /** Row of a behaviour in the explorer (inside its block), for the tutorials. */
     fun behaviourRow(name: String): HTMLElement? = ExecutionBlockRows.behaviourRow(name)
@@ -486,7 +622,12 @@ class ModelController(
 
     val grainsHeader = sectionHeader(grainIcon, "Grains", grainsController, addGrainButton)
     val blocksHeader = sectionHeader(executionBlockIcon, "Execution blocks", blocksController, addBlockButton)
+    val behavioursHeader = sectionHeader(behaviourIcon, "Behaviours", behavioursController, normalBehaviourAddButton)
     val fieldsHeader = sectionHeader(fieldIcon, "Fields", fieldsController, addFieldButton)
+
+    init {
+        refreshExplorerSections(expertMode)
+    }
 
     val leftColumn = Column(
         searchController,
@@ -494,6 +635,8 @@ class ModelController(
         grainsController,
         fieldsHeader,
         fieldsController,
+        behavioursHeader,
+        behavioursController,
         blocksHeader,
         blocksController,
         problemsMessage,

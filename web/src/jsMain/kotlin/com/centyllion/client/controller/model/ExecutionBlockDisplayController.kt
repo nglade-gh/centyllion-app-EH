@@ -44,6 +44,8 @@ class ExecutionBlockDisplayController(
     var onAddModifier: () -> Unit = { }
     var onToggleBehaviourEnabled: (Behaviour, Boolean) -> Unit = { _, _ -> }
     var onToggleModifierEnabled: (SimulationModifier, Boolean) -> Unit = { _, _ -> }
+    var onTransferBehaviour: (Behaviour) -> Unit = { }
+    var onTransferModifier: (SimulationModifier) -> Unit = { }
     var onSelect: (ModelElement) -> Unit = { }
 
     override var data: ExecutionBlock by observable(block) { _, old, new ->
@@ -175,8 +177,9 @@ class ExecutionBlockDisplayController(
     )
 
     private fun itemRow(
-        icon: String, text: String, element: ModelElement,
-        enabled: Boolean, attribute: String, id: Int, toggle: (Boolean) -> Unit
+        visual: BulmaElement, text: String, element: ModelElement,
+        enabled: Boolean, attribute: String, id: Int,
+        toggle: (Boolean) -> Unit, transfer: () -> Unit
     ): Div {
         // same radio as before, in the sub-list: it keeps the run time activation readable and
         // keeps the data attribute the simulation loop looks for (data-behaviour-id…)
@@ -201,7 +204,21 @@ class ExecutionBlockDisplayController(
             }
         )
 
-        val row = Div(radio, Icon(icon, Size.Small), span(" $text"))
+        // the transfer button opens the dialog that moves or copies the element to another block
+        val transferButton = iconButton(Icon("exchange-alt", Size.Small), ElementColor.None, rounded = true, size = Size.Small) {
+            transfer()
+        }.apply {
+            root.title = page.i18n("Move or copy to another block")
+            root.addEventListener("click", { event: Event -> event.stopPropagation() })
+        }
+
+        val row = Div(
+            Level(
+                left = listOf(radio, visual, span(" $text")),
+                right = listOf(transferButton),
+                mobile = true
+            )
+        )
         row.root.style.paddingLeft = "0.25rem"
         row.root.style.cursor = "pointer"
         row.root.style.borderRadius = "3px"
@@ -228,9 +245,11 @@ class ExecutionBlockDisplayController(
         rows.add(groupHeader(page.i18n("Behaviours"), addBehaviourButton))
         behaviourRows = data.behaviours.map { behaviour ->
             val row = itemRow(
-                behaviourIcon, "${behaviour.name} (${behaviour.id})", behaviour,
-                behaviour.enabled, "data-behaviour-id", behaviour.id
-            ) { enabled -> onToggleBehaviourEnabled(behaviour, enabled) }
+                reactionView(page, context, behaviour), "${behaviour.name} (${behaviour.id})", behaviour,
+                behaviour.enabled, "data-behaviour-id", behaviour.id,
+                toggle = { enabled -> onToggleBehaviourEnabled(behaviour, enabled) },
+                transfer = { onTransferBehaviour(behaviour) }
+            )
             itemRows[behaviour.uuid.toString()] = row.root
             rows.add(row)
             behaviour to row.root
@@ -238,9 +257,11 @@ class ExecutionBlockDisplayController(
         rows.add(groupHeader(page.i18n("Modifiers"), addModifierButton))
         data.modifiers.forEach { modifier ->
             val row = itemRow(
-                "sliders-h", "${modifier.name} (${modifier.id})", modifier,
-                modifier.enabled, "data-modifier-id", modifier.id
-            ) { enabled -> onToggleModifierEnabled(modifier, enabled) }
+                Icon("sliders-h", Size.Small), "${modifier.name} (${modifier.id})", modifier,
+                modifier.enabled, "data-modifier-id", modifier.id,
+                toggle = { enabled -> onToggleModifierEnabled(modifier, enabled) },
+                transfer = { onTransferModifier(modifier) }
+            )
             itemRows[modifier.uuid.toString()] = row.root
             rows.add(row)
         }

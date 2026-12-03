@@ -60,6 +60,99 @@ fun GrainModel.newExecutionBlock(prefix: String): ExecutionBlock = ExecutionBloc
     name = availableName(executionBlocks.map { it.name }, prefix)
 )
 
+/** Next free identifier for a behaviour of this model. */
+fun GrainModel.availableBehaviourId(): Int = (behaviours.maxOfOrNull { it.id } ?: -1) + 1
+
+/** Next free identifier for a modifier of this model. */
+fun GrainModel.availableModifierId(): Int = (modifiers.maxOfOrNull { it.id } ?: -1) + 1
+
+/**
+ * Name of a copy: the base name without its own copy number, then the first free `(n)`,
+ * `n >= 2` — `Croissance` gives `Croissance (2)`, and a second copy of it gives
+ * `Croissance (3)`. The original keeps its name.
+ */
+fun copyName(base: String, existing: Collection<String>): String {
+    val root = base.replace(Regex("""\s*\(\d+\)$"""), "").ifBlank { base }
+    val taken = existing.toSet()
+    var number = 2
+    while ("$root ($number)" in taken) number += 1
+    return "$root ($number)"
+}
+
+/** A copy of [behaviour] with a new identifier and a copy name, not yet in any block. */
+fun GrainModel.copyOf(behaviour: Behaviour): Behaviour = behaviour.copy(
+    id = availableBehaviourId(),
+    name = copyName(behaviour.name, behaviours.map { it.name })
+)
+
+/** A copy of [modifier] with a new identifier and a copy name, not yet in any block. */
+fun GrainModel.copyOf(modifier: SimulationModifier): SimulationModifier = modifier.copy(
+    id = availableModifierId(),
+    name = copyName(modifier.name, modifiers.map { it.name })
+)
+
+/** Adds [behaviour] to the block that owns it without moving it. */
+fun GrainModel.addBehaviourTo(block: ExecutionBlock, behaviour: Behaviour): GrainModel =
+    updateBlock(block, block.copy(behaviours = block.behaviours + behaviour))
+
+/** Adds [modifier] to the block that owns it without moving it. */
+fun GrainModel.addModifierTo(block: ExecutionBlock, modifier: SimulationModifier): GrainModel =
+    updateBlock(block, block.copy(modifiers = block.modifiers + modifier))
+
+/** Moves [behaviour] from [source] to [target]: the behaviour keeps its identifier. */
+fun GrainModel.moveBehaviourTo(source: ExecutionBlock, behaviour: Behaviour, target: ExecutionBlock): GrainModel =
+    updateBlock(source, source.copy(behaviours = source.behaviours.filter { it.uuid != behaviour.uuid }))
+        .updateBlock(target, target.copy(behaviours = target.behaviours + behaviour))
+
+/** Moves [modifier] from [source] to [target]: the modifier keeps its identifier. */
+fun GrainModel.moveModifierTo(source: ExecutionBlock, modifier: SimulationModifier, target: ExecutionBlock): GrainModel =
+    updateBlock(source, source.copy(modifiers = source.modifiers.filter { it.uuid != modifier.uuid }))
+        .updateBlock(target, target.copy(modifiers = target.modifiers + modifier))
+
+/** Copies [behaviour] into [target], with a new identifier and a copy name. */
+fun GrainModel.copyBehaviourTo(behaviour: Behaviour, target: ExecutionBlock): GrainModel =
+    addBehaviourTo(target, copyOf(behaviour))
+
+/** Copies [modifier] into [target], with a new identifier and a copy name. */
+fun GrainModel.copyModifierTo(modifier: SimulationModifier, target: ExecutionBlock): GrainModel =
+    addModifierTo(target, copyOf(modifier))
+
+/** Adds [behaviour] to the single block of a normal-mode model (or to the flat list alone). */
+fun GrainModel.addBehaviourToSingleBlock(behaviour: Behaviour): GrainModel =
+    executionBlocks.singleOrNull()?.let { addBehaviourTo(it, behaviour) } ?: copy(behaviours = behaviours + behaviour)
+
+/** Removes [behaviour] from the model and from every block (a deletion, not a move). */
+fun GrainModel.dropBehaviourEverywhere(behaviour: Behaviour): GrainModel =
+    withBlocks(
+        executionBlocks.map { block ->
+            if (block.behaviours.none { it.uuid == behaviour.uuid }) block
+            else block.copy(behaviours = block.behaviours.filter { it.uuid != behaviour.uuid })
+        }
+    )
+
+/** Removes [modifier] from the model and from every block (a deletion, not a move). */
+fun GrainModel.dropModifierEverywhere(modifier: SimulationModifier): GrainModel =
+    withBlocks(
+        executionBlocks.map { block ->
+            if (block.modifiers.none { it.uuid == modifier.uuid }) block
+            else block.copy(modifiers = block.modifiers.filter { it.uuid != modifier.uuid })
+        }
+    )
+
+/**
+ * The model as the normal mode understands it: **one** mandatory block holding every behaviour
+ * and every modifier, in the order of the reference lists. True by construction for a model
+ * edited in normal mode; used when the user leaves the expert mode on a model that has several
+ * blocks, after an explicit confirmation (the predicates, probabilities and the order of the
+ * blocks are lost).
+ */
+fun GrainModel.asSingleMandatoryBlock(): GrainModel =
+    copy(executionBlocks = listOf(ExecutionBlock(behaviours = behaviours, modifiers = modifiers)))
+
+/** True when the model already is the normal-mode shape: one block, nothing to lose. */
+fun GrainModel.isSingleMandatoryBlock(): Boolean =
+    executionBlocks.size == 1 && executionBlocks[0].isTrivial && hasImplicitBlock
+
 /**
  * Edits a behaviour everywhere it lives: the reference list and the block that owns it. The
  * editor of a behaviour works on a copy, so both must receive the new value.

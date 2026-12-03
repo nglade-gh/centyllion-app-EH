@@ -742,21 +742,88 @@ data class GrainModel(
      */
     fun migrated(): GrainModel {
         val blocksHoldSomething = executionBlocks.any { it.behaviours.isNotEmpty() || it.modifiers.isNotEmpty() }
-        if (!blocksHoldSomething) return when {
+        val withBlocks = if (!blocksHoldSomething) when {
             behaviours.isNotEmpty() || modifiers.isNotEmpty() ->
                 copy(executionBlocks = listOf(ExecutionBlock(behaviours = behaviours, modifiers = modifiers)))
             executionBlocks.isEmpty() -> copy(executionBlocks = listOf(ExecutionBlock()))
             else -> this
+        } else {
+            // A file may carry blocks for the behaviours only, its modifiers still flat (the
+            // distributed models written while the modifiers were not yet in the blocks). Such a
+            // modifier belongs to no block: it would never run, and the explorer could not show
+            // it. It joins the last block, where it ran before the blocks existed.
+            if (modifiers.isEmpty() || executionBlocks.any { it.modifiers.isNotEmpty() }) this
+            else {
+                val blocks = executionBlocks.toMutableList()
+                blocks[blocks.lastIndex] = blocks.last().copy(modifiers = modifiers)
+                copy(executionBlocks = blocks)
+            }
         }
+        return withBlocks.withUniqueIds().relinked()
+    }
 
-        // A file may carry blocks for the behaviours only, its modifiers still flat (the
-        // distributed models written while the modifiers were not yet in the blocks). Such a
-        // modifier belongs to no block: it would never run, and the explorer could not show it.
-        // It joins the last block, where it ran before the blocks existed, after the behaviours.
-        if (modifiers.isEmpty() || executionBlocks.any { it.modifiers.isNotEmpty() }) return this
-        val blocks = executionBlocks.toMutableList()
-        blocks[blocks.lastIndex] = blocks.last().copy(modifiers = modifiers)
-        return copy(executionBlocks = blocks)
+    /**
+     * Gives unique identifiers to the behaviours and the modifiers when the file carries none
+     * (a Forever-era project has no `id` at all: they all decode to 0) or when two of them share
+     * one. Renumbered by position, which is the order the editor and the formulas show; the
+     * grains are left alone, their identifiers are referenced by the behaviours.
+     */
+    private fun withUniqueIds(): GrainModel {
+        fun <T> List<T>.renumbered(id: (T) -> Int, withId: (T, Int) -> T): List<T> =
+            if (size > 1 && map(id).toSet().size != size) mapIndexed { index, item -> withId(item, index) }
+            else this
+
+        val newBehaviours = behaviours.renumbered({ it.id }, { item, index -> item.copy(id = index) })
+        val newModifiers = modifiers.renumbered({ it.id }, { item, index -> item.copy(id = index) })
+        return if (newBehaviours === behaviours && newModifiers === modifiers) this
+        else copy(behaviours = newBehaviours, modifiers = newModifiers)
+    }
+
+    /**
+     * Makes the behaviours and the modifiers held by a block **the very objects** of
+     * [behaviours] and [modifiers].
+     *
+     * The file writes the flat lists and the blocks separately: on load, the same behaviour
+     * exists twice, with two identities. The engine runs the behaviours of [behaviours] and
+     * decides which ones from the block that owns them, by uuid — with two copies it ran
+     * nothing at all, which is why the rules of an imported project seemed ignored. The copies
+     * are matched by name, then by name and main reactive/product, and the block is rebuilt with
+     * the instance of the model.
+     */
+    private fun relinked(): GrainModel {
+        if (executionBlocks.isEmpty()) return this
+        var changed = false
+
+        val blocks = executionBlocks.map { block ->
+            val usedBehaviours = mutableSetOf<Int>()
+            val linkedBehaviours = block.behaviours.map { owned ->
+                val index = behaviours.indices.firstOrNull { i ->
+                    i !in usedBehaviours && behaviours[i].name == owned.name &&
+                            behaviours[i].mainReactiveId == owned.mainReactiveId &&
+                            behaviours[i].mainProductId == owned.mainProductId
+                } ?: behaviours.indices.firstOrNull { i -> i !in usedBehaviours && behaviours[i].name == owned.name }
+                if (index == null) owned else {
+                    usedBehaviours += index
+                    behaviours[index]
+                }
+            }
+
+            val usedModifiers = mutableSetOf<Int>()
+            val linkedModifiers = block.modifiers.map { owned ->
+                val index = modifiers.indices.firstOrNull { i -> i !in usedModifiers && modifiers[i].name == owned.name }
+                if (index == null) owned else {
+                    usedModifiers += index
+                    modifiers[index]
+                }
+            }
+
+            if (linkedBehaviours == block.behaviours && linkedModifiers == block.modifiers) block
+            else {
+                changed = true
+                block.copy(behaviours = linkedBehaviours, modifiers = linkedModifiers)
+            }
+        }
+        return if (changed) copy(executionBlocks = blocks) else this
     }
 
     /**
@@ -914,6 +981,15 @@ data class GrainModel(
         id = (modifiers.maxOfOrNull { it.id } ?: -1) + 1
     )
 
+    /** Duplicate a simulation modifier: new identifier, name suffixed with a copy number. */
+    fun duplicateModifier(source: SimulationModifier): SimulationModifier {
+        val base = source.name
+        val copyIndex = modifiers.count { it.name.startsWith(base) } + 1
+        val newName = "$base ($copyIndex)"
+        val newId = (modifiers.maxOfOrNull { it.id } ?: -1) + 1
+        return source.copy(name = newName, id = newId)
+    }
+
     fun updateModifier(old: SimulationModifier, new: SimulationModifier): GrainModel =
         copy(modifiers = modifiers.map { if (it.uuid == old.uuid) new else it })
 
@@ -922,6 +998,16 @@ data class GrainModel(
 
     fun newBehaviour(prefix: String = "Behaviour") = (grains.firstOrNull()?.id ?: -1).let {
         Behaviour(name = availableBehaviourName(prefix), mainReactiveId = it, mainProductId = it, sourceReactive = 0, id = (behaviours.maxOfOrNull { b -> b.id } ?: -1) + 1)
+    }
+
+    /** Duplicate a behaviour: new identifier, name suffixed with a copy number. */
+    fun duplicateBehaviour(source: Behaviour): Behaviour {
+        val base = source.name
+        // count existing behaviours whose name starts with the base (including the source itself)
+        val copyIndex = behaviours.count { it.name.startsWith(base) } + 1
+        val newName = "$base ($copyIndex)"
+        val newId = (behaviours.maxOfOrNull { it.id } ?: -1) + 1
+        return source.copy(name = newName, id = newId)
     }
 
     fun behaviourIndex(behaviour: Behaviour) = behaviours.identityFirstIndexOf(behaviour)
