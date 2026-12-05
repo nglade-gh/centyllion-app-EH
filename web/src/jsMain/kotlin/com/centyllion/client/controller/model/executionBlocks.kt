@@ -1,5 +1,6 @@
 package com.centyllion.client.controller.model
 
+import com.benasher44.uuid.uuid4
 import com.centyllion.model.*
 
 /**
@@ -66,30 +67,25 @@ fun GrainModel.availableBehaviourId(): Int = (behaviours.maxOfOrNull { it.id } ?
 /** Next free identifier for a modifier of this model. */
 fun GrainModel.availableModifierId(): Int = (modifiers.maxOfOrNull { it.id } ?: -1) + 1
 
-/**
- * Name of a copy: the base name without its own copy number, then the first free `(n)`,
- * `n >= 2` — `Croissance` gives `Croissance (2)`, and a second copy of it gives
- * `Croissance (3)`. The original keeps its name.
- */
-fun copyName(base: String, existing: Collection<String>): String {
-    val root = base.replace(Regex("""\s*\(\d+\)$"""), "").ifBlank { base }
-    val taken = existing.toSet()
-    var number = 2
-    while ("$root ($number)" in taken) number += 1
-    return "$root ($number)"
+/** A copy of [behaviour] with a new identifier, a new uuid and a copy name, not yet in any block. */
+fun GrainModel.copyOf(behaviour: Behaviour): Behaviour {
+    val newId = availableBehaviourId()
+    return behaviour.copy(
+        id = newId,
+        name = copyName(behaviour.name, behaviours.map { it.name }),
+        uuid = uuid4()
+    )
 }
 
-/** A copy of [behaviour] with a new identifier and a copy name, not yet in any block. */
-fun GrainModel.copyOf(behaviour: Behaviour): Behaviour = behaviour.copy(
-    id = availableBehaviourId(),
-    name = copyName(behaviour.name, behaviours.map { it.name })
-)
-
-/** A copy of [modifier] with a new identifier and a copy name, not yet in any block. */
-fun GrainModel.copyOf(modifier: SimulationModifier): SimulationModifier = modifier.copy(
-    id = availableModifierId(),
-    name = copyName(modifier.name, modifiers.map { it.name })
-)
+/** A copy of [modifier] with a new identifier, a new uuid and a copy name, not yet in any block. */
+fun GrainModel.copyOf(modifier: SimulationModifier): SimulationModifier {
+    val newId = availableModifierId()
+    return modifier.copy(
+        id = newId,
+        name = copyName(modifier.name, modifiers.map { it.name }),
+        uuid = uuid4()
+    )
+}
 
 /** Adds [behaviour] to the block that owns it without moving it. */
 fun GrainModel.addBehaviourTo(block: ExecutionBlock, behaviour: Behaviour): GrainModel =

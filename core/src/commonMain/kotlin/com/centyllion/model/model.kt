@@ -55,6 +55,23 @@ fun <T> List<T>.identityFirstIndexOf(value: T): Int {
     return if (identity < 0) this.indexOf(value) else identity
 }
 
+/** Root of a name without the " (id)" suffixes the editor appended: `Translation (2) (3)` -> `Translation`. */
+fun copyBaseName(name: String): String =
+    name.replace(Regex("""(\s*\(\d+\))+$"""), "").trim().ifBlank { name }
+
+/** First free copy number for [base] among [existing] names: 1, 2, ... */
+fun nextCopyNumber(base: String, existing: Collection<String>): Int {
+    val root = copyBaseName(base)
+    val taken = existing.map { copyBaseName(it) }.toSet()
+    var number = 1
+    while ("${root}_${number}" in taken) number += 1
+    return number
+}
+
+/** Name of the next copy of [base] among [existing]: the UI appends " (id)". */
+fun copyName(base: String, existing: Collection<String>): String =
+    "${copyBaseName(base)}_${nextCopyNumber(base, existing)}"
+
 enum class Operator(val label: String) {
     Equals("="), NotEquals("!="), LessThan("<"), LessThanOrEquals("<="), GreaterThan(">"), GreaterThanOrEquals(">=")
 }
@@ -981,13 +998,14 @@ data class GrainModel(
         id = (modifiers.maxOfOrNull { it.id } ?: -1) + 1
     )
 
-    /** Duplicate a simulation modifier: new identifier, name suffixed with a copy number. */
+    /** Duplicate a simulation modifier: new identifier, new uuid, name `Nom_1` (the UI adds ` (id)`). */
     fun duplicateModifier(source: SimulationModifier): SimulationModifier {
-        val base = source.name
-        val copyIndex = modifiers.count { it.name.startsWith(base) } + 1
-        val newName = "$base ($copyIndex)"
         val newId = (modifiers.maxOfOrNull { it.id } ?: -1) + 1
-        return source.copy(name = newName, id = newId)
+        return source.copy(
+            name = copyName(source.name, modifiers.map { it.name }),
+            id = newId,
+            uuid = uuid4()
+        )
     }
 
     fun updateModifier(old: SimulationModifier, new: SimulationModifier): GrainModel =
@@ -1000,14 +1018,14 @@ data class GrainModel(
         Behaviour(name = availableBehaviourName(prefix), mainReactiveId = it, mainProductId = it, sourceReactive = 0, id = (behaviours.maxOfOrNull { b -> b.id } ?: -1) + 1)
     }
 
-    /** Duplicate a behaviour: new identifier, name suffixed with a copy number. */
+    /** Duplicate a behaviour: new identifier, new uuid, name `Nom_1` (the UI adds ` (id)`). */
     fun duplicateBehaviour(source: Behaviour): Behaviour {
-        val base = source.name
-        // count existing behaviours whose name starts with the base (including the source itself)
-        val copyIndex = behaviours.count { it.name.startsWith(base) } + 1
-        val newName = "$base ($copyIndex)"
         val newId = (behaviours.maxOfOrNull { it.id } ?: -1) + 1
-        return source.copy(name = newName, id = newId)
+        return source.copy(
+            name = copyName(source.name, behaviours.map { it.name }),
+            id = newId,
+            uuid = uuid4()
+        )
     }
 
     fun behaviourIndex(behaviour: Behaviour) = behaviours.identityFirstIndexOf(behaviour)

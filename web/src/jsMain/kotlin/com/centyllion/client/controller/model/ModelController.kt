@@ -231,7 +231,7 @@ class ModelController(
         } + Button(page.i18n("Close"), size = Size.Small) { }
 
         val body = listOf<BulmaElement>(
-            p(page.i18n("Move %0 (same identifier) to a block, or copy it there (new identifier, name numbered like %1). The buttons are named after the destination block.", name, "$name (2)"))
+            p(page.i18n("Move %0 (same identifier) to a block, or copy it there (new identifier, name numbered like %1). The buttons are named after the destination block.", name, "${copyBaseName(name)}_1"))
         )
         page.modalDialog(page.i18n("Move or copy"), body, *buttons.toTypedArray())
     }
