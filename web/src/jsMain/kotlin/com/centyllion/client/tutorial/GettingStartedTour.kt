@@ -269,7 +269,7 @@ class GettingStartedTour(
                 ),
                 p(
                     i18n(
-                        "Each row carries an On/Off radio, a name and its identifier, written " +
+                        "Each row carries an On/Off switch, a name and its identifier, written " +
                             "name (id): that identifier is what the formulas use. The + of a section " +
                             "adds an element and opens its editor, and the search box above filters " +
                             "the list."

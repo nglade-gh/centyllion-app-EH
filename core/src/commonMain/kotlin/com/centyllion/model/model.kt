@@ -792,8 +792,9 @@ data class GrainModel(
 
         val newBehaviours = behaviours.renumbered({ it.id }, { item, index -> item.copy(id = index) })
         val newModifiers = modifiers.renumbered({ it.id }, { item, index -> item.copy(id = index) })
-        return if (newBehaviours === behaviours && newModifiers === modifiers) this
-        else copy(behaviours = newBehaviours, modifiers = newModifiers)
+        val newBlocks = executionBlocks.renumbered({ it.id }, { block, index -> block.copy(id = index) })
+        return if (newBehaviours === behaviours && newModifiers === modifiers && newBlocks === executionBlocks) this
+        else copy(behaviours = newBehaviours, modifiers = newModifiers, executionBlocks = newBlocks)
     }
 
     /**

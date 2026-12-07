@@ -468,7 +468,7 @@ Actions           : Remove(0,0,0), Remove(1,-1,0), Add(0,0,0)</code></pre>
     Le prédicat est une <strong>formule</strong>, écrite et évaluée comme la condition d'un modificateur :
     hors de toute case, avec <code>step</code>, <code>agent(x, y)</code>, <code>age(x, y)</code>,
     <code>count(id, x, y)</code>, <code>field(id, x, y)</code> et les tests d'état
-    (<code>IsVisible</code>, <code>IsModifierActive</code>…). Un prédicat vide vaut toujours vrai.
+    (<code>IsVisible</code>, <code>IsActive</code>…). Un prédicat vide vaut toujours vrai.
   </p>
   <p>
     Dans un bloc, les comportements n'ont <strong>aucune priorité</strong> les uns sur les autres. Les
@@ -881,17 +881,31 @@ Comportement "Reproduction" : 0 → 0, voisin (1) : 1 → 1, formule : count(0) 
   <p>Ce sont des <b>actions</b>, pas des tests : elles s'écrivent dans la formule d'actions, séparées par des virgules, et l'argument est le littéral <code>true</code> ou <code>false</code> (jamais une expression ni <code>0</code>/<code>1</code>).</p>
 
   <h3>7.2 Les tests d'état, réservés à la condition</h3>
-  <p>Cinq fonctions, toutes écrites avec une majuscule, permettent d'interroger l'état de la simulation et de la vue depuis une formule. Ce sont des <b>tests</b> : ils renvoient 1 (vrai) ou 0 (faux) et s'écrivent uniquement dans la <b>condition</b> d'un modificateur.</p>
+  <p>Quatre fonctions, toutes écrites avec une majuscule, permettent d'interroger l'état de la simulation et de la vue depuis une formule. Ce sont des <b>tests</b> : ils renvoient 1 (vrai) ou 0 (faux) et s'écrivent uniquement dans la <b>condition</b> d'un modificateur ou dans le <b>prédicat</b> d'un bloc d'exécution.</p>
   <ul>
-    <li><code>IsBehaviourActive(id)</code> — 1 quand le comportement <code>id</code> est actif, 0 quand il est inactif.</li>
-    <li><code>IsModifierActive(id)</code> — 1 quand le modificateur <code>id</code> est actif, 0 quand il est inactif.</li>
+    <li><code>IsActive(id, B)</code> — 1 quand le comportement <code>id</code> est actif, 0 quand il est inactif.</li>
+    <li><code>IsActive(id, M)</code> — 1 quand le modificateur <code>id</code> est actif, 0 quand il est inactif.</li>
+    <li><code>IsActive(id, E)</code> — 1 quand le bloc d'exécution <code>id</code> est actif, 0 quand il est inactif.</li>
     <li><code>IsToricSelectionOn()</code> — 1 quand « Torique ? » est actif, 0 sinon.</li>
     <li><code>IsOverwritingOn()</code> — 1 quand « Écraser ? » est actif, 0 sinon.</li>
     <li><code>IsVisible(id)</code> — 1 quand les agents de type <code>id</code> sont visibles dans la vue, 0 quand ils sont masqués (par <code>Hide(id)</code> ou par l'interrupteur de l'explorateur).</li>
   </ul>
-  <pre><code>Condition : IsVisible(0) &amp;&amp; IsToricSelectionOn()
-Actions   : Hide(0), AllowOverwriting(true)</code></pre>
-  <p>La négation s'écrit avec l'opérateur <code>!</code> : <code>!IsBehaviourActive(0)</code>. Il n'existe pas de test « inactif » séparé. Une formule d'actions qui contient un test (<code>IsBehaviourActive(0)</code>, <code>IsVisible(0)</code>…) est refusée, et la condition d'un comportement aussi : ces tests décrivent la simulation entière et la vue, pas la cellule d'un comportement.</p>
+  <pre><code>Condition : IsActive(0, B) &amp;&amp; IsVisible(0)
+Actions   : Inactivate(1, E), AllowOverwriting(true)</code></pre>
+  <p>Le type s'écrit <code>B</code> pour un comportement, <code>M</code> pour un modificateur et <code>E</code> pour un bloc d'exécution. Les anciens <code>IsBehaviourActive(id)</code> et <code>IsModifierActive(id)</code> restent acceptés pour les modèles déjà enregistrés, mais ils sont <b>obsolètes</b> : écrivez <code>IsActive(id, B)</code> et <code>IsActive(id, M)</code>.</p>
+  <p>La négation s'écrit avec l'opérateur <code>!</code> : <code>!IsActive(0, B)</code>. Il n'existe pas de test « inactif » séparé. Une formule d'actions qui contient un test (<code>IsActive(0, B)</code>, <code>IsVisible(0)</code>…) est refusée, et la condition d'un comportement aussi : ces tests décrivent la simulation entière et la vue, pas la cellule d'un comportement.</p>
+
+  <h3>7.2.1 Activer et désactiver un comportement, un modificateur ou un bloc</h3>
+  <p>Deux méta-actions changent l'état d'activation à l'exécution, sans modifier le modèle enregistré : <code>Activate(id, B|M|E)</code> active et <code>Inactivate(id, B|M|E)</code> désactive. Le type suit la même convention que <code>IsActive</code> : <code>B</code> comportement, <code>M</code> modificateur, <code>E</code> bloc d'exécution.</p>
+  <pre><code>Condition : step == 10
+Actions   : Inactivate(1, E)
+# au pas 10, le bloc 1 cesse de s'exécuter ; il reste affiché, mais inactif
+
+Condition : step == 20
+Actions   : Activate(1, E), Activate(2, B)
+# au pas 20, le bloc 1 et le comportement 2 reprennent</code></pre>
+  <p>Le type est <b>facultatif</b> pour compatibilité : <code>Activate(2)</code> et <code>Inactivate(2)</code> ciblent un comportement, comme avant. Les anciennes <code>Use(id)</code> et <code>Unuse(id)</code> ciblent un modificateur ; elles restent acceptées, mais sont <b>obsolètes</b> : écrivez <code>Activate(id, M)</code> et <code>Inactivate(id, M)</code>.</p>
+
 
   <h3>7.3 Les formes : rectangle et cercle, le drapeau <code>fill</code></h3>
   <p>Quatre méta-actions tracent ou effacent une <b>forme</b> dans la zone du modificateur. Elles acceptent toutes un drapeau <code>fill</code> <b>facultatif</b>, écrit en dernier, sous la forme littérale <code>true</code> ou <code>false</code> — jamais une expression, jamais <code>0</code>/<code>1</code> :</p>
@@ -1047,7 +1061,7 @@ Actions   : Pause(2)
   <p>Seule la <b>durée</b> de la pause dépend de l'horloge de la machine : elle vaut <b>au moins</b> <code>t</code> secondes, et davantage si l'onglet passe en arrière-plan, car c'est une image d'animation qui constate la fin de l'échéance et que le navigateur les raréfie alors. Ne pas s'en servir comme d'une horloge de modèle (pour dater un événement ou synchroniser deux simulations) : pour cela, il n'y a que le compteur de pas.</p>
 
   <h3>8.1 Règle de casse des noms</h3>
-  <p>Les <b>méta-fonctions</b> (actions d'un modificateur) et les <b>méta-tests</b> (tests d'état de la condition) commencent par une <b>majuscule</b> : <code>Pause</code>, <code>RunOneStep</code>, <code>RunNStep</code>, <code>Rewind</code>, <code>Restart</code>, <code>AddRect</code>, <code>IsVisible</code>… Les fonctions de formule et les prédicats restent en <b>minuscules</b> : <code>abs</code>, <code>min</code>, <code>max</code>, <code>sin</code>, <code>cos</code>, <code>count</code>, <code>field</code>, <code>age</code>, <code>agent</code>, ainsi que les variables <code>step</code>, <code>x</code>, <code>y</code>, <code>z</code> et <code>current</code>. Un nom de formule est sensible à la casse : <code>isvisible(0)</code> n'existe pas et la formule est refusée.</p>
+  <p>Les <b>méta-fonctions</b> (actions d'un modificateur) et les <b>méta-tests</b> (tests d'état de la condition) commencent par une <b>majuscule</b> : <code>Pause</code>, <code>RunOneStep</code>, <code>RunNStep</code>, <code>Rewind</code>, <code>Restart</code>, <code>AddRect</code>, <code>Activate</code>, <code>IsActive</code>, <code>IsVisible</code>… Les fonctions de formule et les prédicats restent en <b>minuscules</b> : <code>abs</code>, <code>min</code>, <code>max</code>, <code>sin</code>, <code>cos</code>, <code>count</code>, <code>field</code>, <code>age</code>, <code>agent</code>, ainsi que les variables <code>step</code>, <code>x</code>, <code>y</code>, <code>z</code> et <code>current</code>. Un nom de formule est sensible à la casse : <code>isvisible(0)</code> n'existe pas et la formule est refusée.</p>
 
   <h3>8.2 <code>pause()</code> est obsolète</h3>
   <p>La méta-action <code>pause()</code>, écrite en minuscules, reste <b>acceptée</b> pour les modèles déjà enregistrés : ils continuent de se charger et de se comporter à l'identique. Elle est en revanche <b>obsolète</b>, et c'est la seule méta-fonction qui ne respectait pas la règle de casse. Écrivez <code>Pause()</code> : c'est ce nom qu'affiche l'aide contextuelle, et <code>pause()</code> n'est conservé que pour la compatibilité.</p>

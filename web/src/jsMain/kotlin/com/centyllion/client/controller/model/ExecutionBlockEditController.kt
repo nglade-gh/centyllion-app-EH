@@ -205,7 +205,7 @@ class ExecutionBlockEditController(
             nameController.container,
             BField(Control(Label("ID = ${data.id}")))
         ),
-        HorizontalField(Label(page.i18n("Active")), BField(enabledSwitch)),
+        HorizontalField(Label(page.i18n("Active ?")), BField(enabledSwitch)),
         HorizontalField(Label(page.i18n("Probability")), probabilityController.container),
         HorizontalField(
             Label(page.i18n("Predicate")),

@@ -276,8 +276,14 @@ class SimulationRunController(
         running = false
     }
 
-    /** Copies the run time activation of each behaviour into its On/Off radio. */
-    private fun syncActivationRadios(simulator: Simulator) {
+    /** Copies the run time activation of each block, behaviour and modifier into its switch. */
+    private fun syncActivationSwitches(simulator: Simulator) {
+        val blocks = document.querySelectorAll("input[data-block-id]")
+        for (index in 0 until blocks.length) {
+            val input = blocks.item(index) as? HTMLInputElement ?: continue
+            val id = input.getAttribute("data-block-id")?.toIntOrNull() ?: continue
+            input.checked = simulator.isBlockActive(id)
+        }
         val inputs = document.querySelectorAll("input[data-behaviour-id]")
         for (index in 0 until inputs.length) {
             val input = inputs.item(index) as? HTMLInputElement ?: continue
@@ -297,7 +303,7 @@ class SimulationRunController(
             loop.stop()
             currentSimulator.reset()
             // a rewind restores the activation state of the beginning of the run
-            syncActivationRadios(currentSimulator)
+            syncActivationSwitches(currentSimulator)
             refresh()
             onReset(currentSimulator)
             stepLabel.text = "${currentSimulator.step}"
@@ -319,7 +325,7 @@ class SimulationRunController(
         }
         if (update.rewound) {
             // the simulation is back to its initial state: the radios follow the restored state
-            syncActivationRadios(currentSimulator)
+            syncActivationSwitches(currentSimulator)
             refresh()
             onReset(currentSimulator)
             stepLabel.text = "${currentSimulator.step}"
@@ -356,7 +362,7 @@ class SimulationRunController(
         // Activate/Inactivate change the run time state: the radios must follow
         if (simulator.activationChanged) {
             simulator.clearActivationChanged()
-            syncActivationRadios(simulator)
+            syncActivationSwitches(simulator)
         }
         // a control meta-action stops, resumes or rewinds the loop at the end of the step
         applyControlRequests()

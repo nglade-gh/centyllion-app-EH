@@ -1,6 +1,7 @@
 package com.centyllion.client.controller.model
 
 import bulma.*
+import bulma.extension.Switch
 import com.centyllion.client.controller.utils.DeleteCallbackProperty
 import com.centyllion.client.page.BulmaPage
 import com.centyllion.client.toFixed
@@ -9,9 +10,6 @@ import com.centyllion.model.Behaviour
 import com.centyllion.model.GrainModel
 import com.centyllion.model.diagnose
 import com.centyllion.model.hasNoError
-import kotlinx.browser.document
-import org.w3c.dom.HTMLInputElement
-import org.w3c.dom.HTMLLabelElement
 import kotlin.properties.Delegates.observable
 
 class BehaviourDisplayController(val page: BulmaPage, behaviour: Behaviour, model: GrainModel) : Controller<Behaviour, GrainModel, Box> {
@@ -33,6 +31,7 @@ class BehaviourDisplayController(val page: BulmaPage, behaviour: Behaviour, mode
     override var readOnly by observable(false) { _, old, new ->
         if (old != new) {
             deleteCallbackProperty.readOnly = new
+            enabledSwitch.disabled = new
         }
     }
 
@@ -69,34 +68,25 @@ class BehaviourDisplayController(val page: BulmaPage, behaviour: Behaviour, mode
 
     val titleLabel = Label("${behaviour.name} (${behaviour.id})")
 
-    /** Called when the On/Off radio of the row is clicked. */
+    /** Called when the On/Off switch of the row is clicked. */
     var onToggleEnabled: (Boolean) -> Unit = { }
 
     /**
-     * On/Off radio of the behaviour, in the explorer. Built by hand because Bulma's Radio
-     * cannot be toggled back, and clicking a checked radio must be able to switch it off.
+     * On/Off switch of the behaviour, in the explorer. It carries the data attribute the run
+     * loop uses to synchronise the switches with the run time activation (Activate/Inactivate).
      */
-    private val enabledInput: HTMLInputElement =
-        (document.createElement("input") as HTMLInputElement).apply {
-            type = "radio"
-            name = "behaviour-enabled-${behaviour.uuid}"
-            checked = behaviour.enabled
-            setAttribute("data-behaviour-id", "${behaviour.id}")
-        }
+    private val enabledSwitch = Switch(
+        text = "", checked = behaviour.enabled, size = Size.Small
+    ) { _, value -> onToggleEnabled(value) }
 
-    private val enabledToggle = HtmlWrapper(
-        (document.createElement("label") as HTMLLabelElement).apply {
-            classList.add("radio")
-            appendChild(enabledInput)
-        }
-    )
+    private val enabledToggle = enabledSwitch
 
     init {
-        enabledInput.addEventListener("click", {
-            val target = !data.enabled
-            enabledInput.checked = target
-            onToggleEnabled(target)
-        })
+        enabledSwitch.root.querySelector("input")?.let { input ->
+            input.setAttribute("data-behaviour-id", "${behaviour.id}")
+            input.setAttribute("title", page.i18n("Active ?"))
+        }
+        enabledSwitch.root.addEventListener("click", { event -> event.stopPropagation() })
     }
 
     val grains = Level(center = grains(), mobile = true)
@@ -115,16 +105,20 @@ class BehaviourDisplayController(val page: BulmaPage, behaviour: Behaviour, mode
     override val container = Box(header, grains)
 
     // the miniature of the reaction is shared with the sub-rows of the execution blocks
-    private fun grains(): List<BulmaElement> = listOf(reactionView(page, context, data))
+    private fun grains(behaviour: Behaviour = data): List<BulmaElement> =
+        listOf(reactionView(page, context, behaviour))
 
     override fun refresh() {
-        titleLabel.text = "${data.name} (${data.id})"
-        enabledInput.checked = data.enabled
-        val speed = data.probability
+        // the editor may have changed the behaviour while this row stayed on screen: the model
+        // is the reference, not the copy this row received last
+        val current = context.behaviours.firstOrNull { it.uuid == data.uuid } ?: data
+        titleLabel.text = "${current.name} (${current.id})"
+        enabledSwitch.checked = current.enabled
+        val speed = current.probability
         speedValue.text = speed.toFixed()
-        speedValue.disabled = speed == data.probability
-        speedValue.color = if (speed == data.probability) ElementColor.Success else ElementColor.Warning
-        grains.center = grains()
+        speedValue.disabled = speed == current.probability
+        speedValue.color = if (speed == current.probability) ElementColor.Success else ElementColor.Warning
+        grains.center = grains(current)
     }
 
 }

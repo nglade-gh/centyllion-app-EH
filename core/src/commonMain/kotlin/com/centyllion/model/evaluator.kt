@@ -66,7 +66,7 @@ class NetbioDynEvaluator(
         }
 
     /** Names of variables provided by this evaluator (in addition to [variables]) */
-    private val dynamicVariables = setOf("step", "x", "y", "z", "current")
+    private val dynamicVariables = setOf("step", "x", "y", "z", "current", "B", "M", "E")
 
     override fun hasFunction(name: String): Boolean =
         stateTestFunctions.contains(name) || dynamicFunctions.contains(name) || super.hasFunction(name)
@@ -80,6 +80,11 @@ class NetbioDynEvaluator(
         "y" -> y
         "z" -> z
         "current" -> current
+        // type codes of the activation state tests and meta-actions: B behaviour, M modifier,
+        // E execution block. They are numbers so that IsActive(id, B) is an ordinary call.
+        "B" -> ActivationTarget.Behaviour.numericCode.v
+        "M" -> ActivationTarget.Modifier.numericCode.v
+        "E" -> ActivationTarget.Block.numericCode.v
         else -> super.variable(name)
     }
 
@@ -142,7 +147,7 @@ class NetbioDynEvaluator(
         "onAgent" -> onAgent(args)
         // state tests: 1 when the test holds, 0 otherwise. Only the condition of a simulation
         // modifier may use them, hence the flag checked by stateTest().
-        "IsBehaviourActive", "IsModifierActive",
+        "IsActive", "IsBehaviourActive", "IsModifierActive",
         "IsToricSelectionOn", "IsOverwritingOn", "IsVisible" -> stateTest(name, args)
         "age" -> {
             val sim = simulator?.simulation
@@ -186,6 +191,15 @@ class NetbioDynEvaluator(
                 val id = grainIdArgument(name, args)
                 (sim == null || sim.isGrainVisible(id)).v
             }
+            "IsActive" -> {
+                expectArity(name, args, 2)
+                val id = integerArgument(name, args, 0)
+                when (activationTargetArgument(name, args)) {
+                    ActivationTarget.Behaviour -> (sim != null && sim.isRuntimeEnabled(id)).v
+                    ActivationTarget.Modifier -> (sim != null && sim.isModifierUsed(id)).v
+                    ActivationTarget.Block -> (sim != null && sim.isBlockActive(id)).v
+                }
+            }
             "IsBehaviourActive" -> {
                 val id = grainIdArgument(name, args)
                 (sim != null && sim.isRuntimeEnabled(id)).v
@@ -207,9 +221,24 @@ class NetbioDynEvaluator(
     /** The single integer argument of a state test, with a clear message when it is missing or boolean. */
     private fun grainIdArgument(name: String, args: List<Value>): Int {
         expectArity(name, args, 1)
-        val value = args[0]
+        return integerArgument(name, args, 0)
+    }
+
+    private fun integerArgument(name: String, args: List<Value>, index: Int): Int {
+        val value = args[index]
         if (value is BooleanValue) throw EvaluationException("$name expects an integer id, not a boolean")
         return value.int
+    }
+
+    /** The type code of `IsActive(id, B|M|E)`, with a clear message for an unknown code. */
+    private fun activationTargetArgument(name: String, args: List<Value>): ActivationTarget {
+        val value = args[1]
+        if (value is BooleanValue) throw EvaluationException(
+            "$name expects a type B (behaviour), M (modifier) or E (execution block), not a boolean"
+        )
+        return ActivationTarget.fromNumeric(value.int) ?: throw EvaluationException(
+            "$name expects a type B (behaviour), M (modifier) or E (execution block), got ${value.int}"
+        )
     }
 
     /**
@@ -322,7 +351,7 @@ class NetbioDynEvaluator(
  * [validatePredicateFormula]).
  */
 val stateTestFunctions: Set<String> = setOf(
-    "IsBehaviourActive", "IsModifierActive",
+    "IsActive", "IsBehaviourActive", "IsModifierActive",
     "IsToricSelectionOn", "IsOverwritingOn", "IsVisible"
 )
 

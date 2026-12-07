@@ -533,6 +533,7 @@ object French: Locale {
         "Meta-actions" -> "Méta-actions"
         "Condition" -> "Condition"
         "Active" -> "Actif"
+        "Active ?" -> "Actif ?"
         "Probability" -> "Probabilité"
 
         // model gallery
@@ -705,14 +706,24 @@ object French: Locale {
             "Efface tous les agents de type id dans tout l'environnement, par exemple %0."
         "Activates the behaviour id, for instance %0." ->
             "Active le comportement id, par exemple %0."
+        "Activates the behaviour (B), the simulation modifier (M) or the execution block (E) id, for instance %0." ->
+            "Active le comportement (B), le modificateur de simulation (M) ou le bloc d'exécution (E) id, par exemple %0."
         "Inactivates the behaviour id, for instance %0." ->
             "Désactive le comportement id, par exemple %0."
+        "Inactivates the behaviour (B), the simulation modifier (M) or the execution block (E) id, for instance %0." ->
+            "Désactive le comportement (B), le modificateur de simulation (M) ou le bloc d'exécution (E) id, par exemple %0."
         "Activates the simulation modifier id, for instance %0." ->
             "Active le modificateur de simulation id, par exemple %0."
         "Inactivates the simulation modifier id, for instance %0." ->
             "Désactive le modificateur de simulation id, par exemple %0."
         "1 when the behaviour id is active, 0 when it is inactive: usable in the condition and in the arguments, for instance %0." ->
             "Vaut 1 quand le comportement id est actif, 0 quand il est inactif : utilisable dans la condition et dans les arguments, par exemple %0."
+        "1 when the behaviour id is active, 0 when it is inactive" ->
+            "Vaut 1 quand le comportement id est actif, 0 quand il est inactif"
+        "1 when the simulation modifier id is active, 0 when it is inactive" ->
+            "Vaut 1 quand le modificateur de simulation id est actif, 0 quand il est inactif"
+        "1 when the execution block id is active, 0 when it is inactive" ->
+            "Vaut 1 quand le bloc d'exécution id est actif, 0 quand il est inactif"
         "1 when the simulation modifier id is active, 0 when it is inactive: usable in the condition and in the arguments, for instance %0." ->
             "Vaut 1 quand le modificateur de simulation id est actif, 0 quand il est inactif : utilisable dans la condition et dans les arguments, par exemple %0."
         "1 when the Toric ? switch of the edit bar is on, 0 when it is off" ->
@@ -725,6 +736,12 @@ object French: Locale {
             "Les tests dont le nom commence par Is s'écrivent ici, dans la condition du modificateur, et nulle part ailleurs : une formule d'actions les refuse, et la condition d'un comportement aussi."
         "The tests whose name begins with Is (IsBehaviourActive, IsModifierActive, IsToricSelectionOn, IsVisible…) test the state of the simulation: they are written in the Condition of the modifier, never here. An actions formula that calls one of them is refused." ->
             "Les tests dont le nom commence par Is (IsBehaviourActive, IsModifierActive, IsToricSelectionOn, IsVisible…) testent l'état de la simulation : ils s'écrivent dans la Condition du modificateur, jamais ici. Une formule d'actions qui en appelle un est refusée."
+        "The tests whose name begins with Is (IsActive, IsToricSelectionOn, IsVisible…) test the state of the simulation: they are written in the Condition of the modifier, never here. An actions formula that calls one of them is refused." ->
+            "Les tests dont le nom commence par Is (IsActive, IsToricSelectionOn, IsVisible…) testent l'état de la simulation : ils s'écrivent dans la Condition du modificateur, jamais ici. Une formule d'actions qui en appelle un est refusée."
+        "The type is written B for a behaviour, M for a simulation modifier and E for an execution block: IsActive(2, B), IsActive(0, M), IsActive(1, E). The old IsBehaviourActive(id) and IsModifierActive(id) are still accepted but obsolete." ->
+            "Le type s'écrit B pour un comportement, M pour un modificateur de simulation et E pour un bloc d'exécution : IsActive(2, B), IsActive(0, M), IsActive(1, E). Les anciens IsBehaviourActive(id) et IsModifierActive(id) restent acceptés mais sont obsolètes."
+        "The type of IsActive is written B for a behaviour, M for a simulation modifier and E for an execution block. Use(id) and Unuse(id) are the old spellings of Activate(id, M) and Inactivate(id, M): they are still accepted but obsolete." ->
+            "Le type de IsActive s'écrit B pour un comportement, M pour un modificateur de simulation et E pour un bloc d'exécution. Use(id) et Unuse(id) sont les anciennes écritures de Activate(id, M) et Inactivate(id, M) : elles restent acceptées mais sont obsolètes."
         "Makes the agents of type id visible again in the simulation view, like the Show ? switch of the explorer, for instance %0." ->
             "Rend à nouveau visibles les agents de type id dans la vue de simulation, comme l'interrupteur Show ? de l'explorateur, par exemple %0."
         "Hides the agents of type id in the simulation view, without touching the simulation, for instance %0." ->
@@ -849,8 +866,8 @@ object French: Locale {
         "The explorer" -> "L'explorateur"
         "The left column lists what the model contains: Agents (the grains), Fields and Execution blocks, which hold the Behaviours and the Simulation modifiers." ->
             "La colonne de gauche liste le contenu du modèle : Agents, Champs et Blocs d'exécution, ces derniers contenant les Comportements et les Modificateurs de simulation."
-        "Each row carries an On/Off radio, a name and its identifier, written name (id): that identifier is what the formulas use. The + of a section adds an element and opens its editor, and the search box above filters the list." ->
-            "Chaque ligne porte un bouton de type On/Off contrôlant la visibilité (agents et champs) ou l'activation (comportement et modificateurs), un nom et son identifiant, écrit nom (id) : c'est cet identifiant qu'utilisent les formules. Le + d'une section ajoute un élément et ouvre son éditeur. Notez l'existence d'une zone de recherche au-dessus qui permet de filtrer l'explorateur."
+        "Each row carries an On/Off switch, a name and its identifier, written name (id): that identifier is what the formulas use. The + of a section adds an element and opens its editor, and the search box above filters the list." ->
+            "Chaque ligne porte un interrupteur On/Off contrôlant la visibilité (agents et champs) ou l'activation (comportements, modificateurs et blocs d'exécution), un nom et son identifiant, écrit nom (id) : c'est cet identifiant qu'utilisent les formules. Le + d'une section ajoute un élément et ouvre son éditeur. Notez l'existence d'une zone de recherche au-dessus qui permet de filtrer l'explorateur."
         "The tabs" -> "Les onglets"
         "Simulation holds the grid, the run bar and the edition tools. Model opens the editor of the element selected in the explorer, and Settings holds the size of the grid, the seed, the update plan and the curves." ->
             "Dans cette série d'onglets, Simulation affiche la grille, la barre de simulation et les outils d'édition, Modèle ouvre l'éditeur de l'élément sélectionné dans l'explorateur, et Paramètres permet d'ajuster des éléments relatifs à la simulation comme la taille de la grille, la graine aléatoire, le plan de mise à jour et l'affichage des courbes."

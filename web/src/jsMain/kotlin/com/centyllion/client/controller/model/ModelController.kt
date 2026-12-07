@@ -44,8 +44,12 @@ class ModelController(
                 fieldsController.data = data.model.fields.filtered(searchController.data)
                 blocksController.context = data.model
                 blocksController.data = data.model.executionBlocks.filtered(searchController.data)
+                // the rows keep their controllers across a model change: refresh them so the
+                // activation switches follow an edit made in an editor
+                ExecutionBlockRows.refreshAll()
                 behavioursController.context = data.model
                 behavioursController.data = data.model.behaviours.filtered(searchController.data)
+                behavioursController.dataControllers.forEach { it.refresh() }
                 grainsController.context = data.model
                 grainsController.data = data.model.grains.filtered(searchController.data)
                 simulationController.context = data.model
@@ -185,6 +189,14 @@ class ModelController(
     private fun blockLabel(block: ExecutionBlock): String =
         "${block.name.ifBlank { page.i18n("Execution block") }} (${block.id})"
 
+    /** Sets the activation switch of every row that shows this element (explorer rows). */
+    private fun syncActivationSwitch(attribute: String, id: Int, enabled: Boolean) {
+        val inputs = document.querySelectorAll("input[$attribute=\"$id\"]")
+        for (index in 0 until inputs.length) {
+            (inputs.item(index) as? HTMLInputElement)?.checked = enabled
+        }
+    }
+
     /**
      * Dialog opened by the arrow button of a row of the sub-list: move the element to another
      * block (it keeps its identifier) or copy it there (new identifier, copy name). One pair of
@@ -291,16 +303,29 @@ class ModelController(
                 }
 
                 is Behaviour -> BehaviourEditController(newSelection, data.model, page, expertMode) { _, new, _ ->
-                    // enabled and id belong to the model: the explorer radio, Activate and
-                    // Inactivate may change them while the editor is open. The block that owns
-                    // the behaviour holds its own copy: both are updated together.
+                    // the identifier belongs to the model; the editor now owns the activation
+                    // switch too, like the block and modifier editors. The block that owns the
+                    // behaviour holds its own copy: both are updated together.
                     val current = data.model.behaviours.firstOrNull { it.uuid == new.uuid }
                     if (current != null) {
                         data = data.copy(
                             model = data.model.updateBehaviourEverywhere(
-                                current, new.copy(id = current.id, enabled = current.enabled)
+                                current, new.copy(id = current.id)
                             )
                         )
+                        syncActivationSwitch("data-behaviour-id", current.id, new.enabled)
+                    }
+                }.also { controller ->
+                    controller.onEnabledChange = { enabled ->
+                        val current = data.model.behaviours.firstOrNull { it.uuid == controller.data.uuid }
+                        if (current != null) {
+                            data = data.copy(
+                                model = data.model.updateBehaviourEverywhere(
+                                    current, current.copy(enabled = enabled)
+                                )
+                            )
+                            syncActivationSwitch("data-behaviour-id", current.id, enabled)
+                        }
                     }
                 }
 
@@ -312,6 +337,7 @@ class ModelController(
                     data = data.copy(
                         model = data.model.updateModifierEverywhere(current ?: new, merged)
                     )
+                    syncActivationSwitch("data-modifier-id", merged.id, merged.enabled)
                     // validating a condition or an action must not close the editor: if the
                     // model change dropped the selection, put the modifier back
                     val kept = data.model.modifiers.firstOrNull { it.uuid == new.uuid }
@@ -325,6 +351,7 @@ class ModelController(
                         val current = data.model.executionBlocks.firstOrNull { it.uuid == new.uuid }
                         if (current != null) {
                             data = data.copy(model = data.model.updateBlock(current, new.copy(id = current.id)))
+                            syncActivationSwitch("data-block-id", current.id, new.enabled)
                         }
                     },
                     onEditElement = { element -> selected = element },
@@ -458,6 +485,9 @@ class ModelController(
                         data = data.copy(
                             model = data.model.updateBehaviourEverywhere(current, current.copy(enabled = enabled))
                         )
+                        (editorController as? BehaviourEditController)
+                            ?.takeIf { it.data.uuid == current.uuid }
+                            ?.let { it.data = it.data.copy(enabled = enabled) }
                     }
                 }
                 controller.onDelete = {
@@ -483,10 +513,13 @@ class ModelController(
         ) { block, previous ->
             previous ?: ExecutionBlockDisplayController(page, block, data.model).wrap { controller ->
                 controller.onToggleEnabled = { enabled ->
-                    // the radio only changes the activation flag of the block
+                    // the switch changes the activation flag of the block
                     data = data.copy(
                         model = data.model.updateBlock(controller.data, controller.data.copy(enabled = enabled))
                     )
+                    (editorController as? ExecutionBlockEditController)
+                        ?.takeIf { it.data.uuid == controller.data.uuid }
+                        ?.let { it.data = it.data.copy(enabled = enabled) }
                 }
                 controller.onToggleMandatory = { mandatory ->
                     data = data.copy(
@@ -530,12 +563,15 @@ class ModelController(
                 controller.onTransferBehaviour = { behaviour -> transferDialog(behaviour, controller.data) }
                 controller.onTransferModifier = { modifier -> transferDialog(modifier, controller.data) }
                 controller.onToggleBehaviourEnabled = { behaviour, enabled ->
-                    // the radio only changes the activation flag, in the block and in the model
+                    // the switch changes the activation flag, in the block and in the model
                     val current = data.model.behaviours.firstOrNull { it.uuid == behaviour.uuid }
                     if (current != null) {
                         data = data.copy(
                             model = data.model.updateBehaviourEverywhere(current, current.copy(enabled = enabled))
                         )
+                        (editorController as? BehaviourEditController)
+                            ?.takeIf { it.data.uuid == behaviour.uuid }
+                            ?.let { it.data = it.data.copy(enabled = enabled) }
                     }
                 }
                 controller.onToggleModifierEnabled = { modifier, enabled ->
@@ -544,6 +580,9 @@ class ModelController(
                         data = data.copy(
                             model = data.model.updateModifierEverywhere(current, current.copy(enabled = enabled))
                         )
+                        (editorController as? ModifierEditController)
+                            ?.takeIf { it.data.uuid == modifier.uuid }
+                            ?.let { it.data = it.data.copy(enabled = enabled) }
                     }
                 }
                 Column(controller.container, size = ColumnSize.Full)

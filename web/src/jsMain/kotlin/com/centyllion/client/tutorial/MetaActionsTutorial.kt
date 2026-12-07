@@ -53,7 +53,7 @@ class MetaActionsTutorial(
 
     private fun modifierReady(): SimulationModifier? =
         page.model.model.modifiers.firstOrNull {
-            validateModifierActions(it.actions) == null && it.actions.contains("Unuse")
+            validateModifierActions(it.actions) == null && it.actions.contains("Inactivate(0")
         }
 
     override val steps: List<TutorialStep> = listOf(
@@ -62,7 +62,7 @@ class MetaActionsTutorial(
             content = listOf(
                 p(i18n("In the explorer, find the section « Simulation modifiers » under the behaviours, then click its + button.")),
                 p(i18n("The model holds two grains — cell (0) and Virus (1) — and two behaviours: stay (0), which does nothing, and Kill (1), which turns a cell into a virus when it is next to a virus.")),
-                p(i18n("A row appears, like the ones of the grains, the fields and the behaviours: On/Off radio, name, identifier, probability. This one gets the identifier 0."))
+                p(i18n("A row appears, like the ones of the grains, the fields and the behaviours: On/Off switch, name, identifier, probability. This one gets the identifier 0."))
             ),
             selector = modifiers,
             validated = { page.model.model.modifiers.isNotEmpty() }
@@ -74,7 +74,7 @@ class MetaActionsTutorial(
                 code2("step == 10"),
                 p(i18n("A modifier is evaluated once per step, after the behaviours. With this condition it does nothing at steps 0 to 9, acts at step 10, and does nothing afterwards.")),
                 p(i18n("That is the whole point of the condition: without it, the modifier would run at every step, and its actions would be repeated indefinitely.")),
-                p(i18n("The condition is evaluated outside any cell: step, agent(x, y), age(x, y), count(id, x, y), field(id, x, y), and the state tests IsBehaviourActive/IsModifierActive/IsToricSelectionOn/IsOverwritingOn/IsVisible, which are written here and nowhere else — an actions formula and the condition of a behaviour refuse them."))
+                p(i18n("The condition is evaluated outside any cell: step, agent(x, y), age(x, y), count(id, x, y), field(id, x, y), and the state tests IsActive(id, B|M|E)/IsToricSelectionOn/IsOverwritingOn/IsVisible, which are written here and nowhere else — an actions formula and the condition of a behaviour refuse them."))
             ),
             selector = modifiers,
             validated = { modifierWithPredicate() != null }
@@ -83,9 +83,9 @@ class MetaActionsTutorial(
             title = i18n("3. Its actions: fill a zone, then switch itself off"),
             content = listOf(
                 p(i18n("In the Actions field of the same modifier, write the two meta-actions, separated by a comma:")),
-                code2("AddRect(1, 50, 10, 10, 20, 20), Unuse(0)"),
+                code2("AddRect(1, 50, 10, 10, 20, 20), Inactivate(0, M)"),
                 p(i18n("AddRect(1, 50, 10, 10, 20, 20) adds up to fifty viruses — grain 1 — inside the rectangle (10, 10)-(20, 20). The positions are drawn among the empty cells of the zone.")),
-                p(i18n("Unuse(0) switches off the modifier 0 — this one — for the rest of the run. Unuse targets a modifier, where Inactivate targets a behaviour: Use(id) and Unuse(id) are the On/Off radio of a modifier, written in a formula.")),
+                p(i18n("Inactivate(0, M) switches off the modifier 0 — this one — for the rest of the run. The type M targets a modifier, B a behaviour and E an execution block: Activate(id, type) and Inactivate(id, type) are the On/Off switch of a model element, written in a formula.")),
                 p(i18n("Chained after the condition step == 10, the whole thing therefore fires exactly once: at step 10 fifty viruses appear in the rectangle, and the modifier switches itself off so that it can never fire again, whatever the condition becomes."))
             ),
             selector = modifiers,
@@ -106,7 +106,7 @@ class MetaActionsTutorial(
     override val conclusion: List<BulmaElement> = listOf(
         p(i18n("Run it: at step 10 the rectangle fills with viruses, then they spread cell by cell through the behaviour Kill. The modifier itself is off from that moment on.")),
         p(i18n("For a demonstration, add a timed pause to the same modifier: Pause(2.5) freezes the run for two and a half seconds when the condition fires, then the run starts again by itself; the warning above the view says so and disappears at the resume.")),
-        p(i18n("A modifier is evaluated once per step, after the behaviours. Its condition is evaluated outside any cell: use step, agent(x, y), age(x, y), count(id, x, y), field(id, x, y), and IsBehaviourActive/IsModifierActive/IsToricSelectionOn/IsOverwritingOn/IsVisible to test the state of the simulation; their negation is written with !."))
+        p(i18n("A modifier is evaluated once per step, after the behaviours. Its condition is evaluated outside any cell: use step, agent(x, y), age(x, y), count(id, x, y), field(id, x, y), and IsActive(id, B|M|E)/IsToricSelectionOn/IsOverwritingOn/IsVisible to test the state of the simulation; their negation is written with !."))
     )
 
     override val next: Tutorial<ShowPage>? = null

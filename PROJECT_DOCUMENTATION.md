@@ -466,9 +466,9 @@ une fois par pas, hors de toute case, après les comportements.
 |---|---|
 | Boucle de course | `Pause()`, `Pause(t)`, `RunOneStep()`, `RunNStep(N)`, `Rewind()`, `Restart()` |
 | Captures | `Capture()` |
-| Population / activation | `Add(id, N)`, `AddRect(id, N, x1, y1, x2, y2[, fill])`, `AddCircle(id, N, x, y, radius[, fill])`, `DrawLine(id, x1, y1, x2, y2)`, `EraseRect(x1, y1, x2, y2[, fill])`, `EraseRect(id, x1, y1, x2, y2[, fill])`, `EraseCircle(x, y, radius[, fill])`, `EraseCircle(id, x, y, radius[, fill])`, `Erase(id)`, `Activate(id)`, `Inactivate(id)`, `Use(id)`, `Unuse(id)` |
+| Population / activation | `Add(id, N)`, `AddRect(id, N, x1, y1, x2, y2[, fill])`, `AddCircle(id, N, x, y, radius[, fill])`, `DrawLine(id, x1, y1, x2, y2)`, `EraseRect(x1, y1, x2, y2[, fill])`, `EraseRect(id, x1, y1, x2, y2[, fill])`, `EraseCircle(x, y, radius[, fill])`, `EraseCircle(id, x, y, radius[, fill])`, `Erase(id)`, `Activate(id[, B|M|E])`, `Inactivate(id[, B|M|E])` |
 | Commandes de grille | `Show(id)`, `Hide(id)`, `Select(x1, y1, x2, y2)`, `Cut()`, `Copy()`, `EraseSelection()`, `Paste(x, y, overwrite)`, `FlushSelection()`, `Unselect()`, `PasteAndFlush(x, y, overwrite)`, `Rotate(N)`, `FlipX()`, `FlipY()`, `AllowToricSelection(enabled)`, `AllowOverwriting(enabled)` |
-| Tests d'état (condition seulement) | `IsBehaviourActive(id)`, `IsModifierActive(id)`, `IsToricSelectionOn()`, `IsOverwritingOn()`, `IsVisible(id)` |
+| Tests d'état (condition seulement) | `IsActive(id, B|M|E)`, `IsToricSelectionOn()`, `IsOverwritingOn()`, `IsVisible(id)` |
 
 **Fin d'opération et rectangle de sélection** : `GridCommand.dropsSelection` (vrai pour
 `EraseSelection`, `FlushSelection`, `PasteAndFlush` et `Unselect`) dit quelles commandes *terminent*
@@ -589,7 +589,7 @@ est retiré au démarrage suivant de la course, à l'arrêt, et à la **reprise 
 pause minutée.
 
 Côté web, `SimulationRunController.applyControlRequests()` applique le `LoopUpdate` : il resynchronise
-les radios d'activation et rappelle `onReset` après un rembobinage, et il suit `running`. Les pas
+les interrupteurs d'activation et rappelle `onReset` après un rembobinage, et il suit `running`. Les pas
 demandés s'enchaînent sans attendre la limite de fps (`loop.remainingSteps > 0` lève la condition
 de cadence dans `animationCallback`). Une pause minutée ne passe pas par `running` : la boucle reste
 vivante, donc la vue continue de demander des images ; `animationCallback` interroge

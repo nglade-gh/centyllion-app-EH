@@ -66,7 +66,7 @@ class ModifierEditController(
     }
 
     val enabledSwitch = Switch(
-        page.i18n("Active"), checked = data.enabled, rounded = true, outlined = true
+        text = "", checked = data.enabled, rounded = true, outlined = true
     ) { _, checked -> this.data = this.data.copy(enabled = checked) }
 
     val formulaController = formulaStringController(data.formula, page.i18n("Condition")) { _, new, _ ->
@@ -139,15 +139,14 @@ class ModifierEditController(
                 helpLine("EraseRect(x1, y1, x2, y2[, fill])\nEraseRect(id, x1, y1, x2, y2[, fill])", "Erases every agent of the rectangle, or only the agents of type id; fill false erases the border only, for instance %0.", "EraseRect(0, 0, 9, 9) / EraseRect(1, 0, 0, 9, 9, false)"),
                 helpLine("EraseCircle(x, y, radius[, fill])\nEraseCircle(id, x, y, radius[, fill])", "Erases every agent of the disc, or only the agents of type id; fill false erases the ring only, for instance %0.", "EraseCircle(50, 50, 5) / EraseCircle(1, 50, 50, 5, false)"),
                 helpLine("Erase(id)", "Erases every agent of type id in the whole environment, for instance %0.", "Erase(1)"),
-                helpLine("Activate(id)", "Activates the behaviour id, for instance %0.", "Activate(2)"),
-                helpLine("Inactivate(id)", "Inactivates the behaviour id, for instance %0.", "Inactivate(2)"),
-                helpLine("Use(id)", "Activates the simulation modifier id, for instance %0.", "Use(0)"),
-                helpLine("Unuse(id)", "Inactivates the simulation modifier id, for instance %0.", "Unuse(0)"),
+                helpLine("Activate(id, B|M|E)", "Activates the behaviour (B), the simulation modifier (M) or the execution block (E) id, for instance %0.", "Activate(2, B)"),
+                helpLine("Inactivate(id, B|M|E)", "Inactivates the behaviour (B), the simulation modifier (M) or the execution block (E) id, for instance %0.", "Inactivate(0, M)"),
             ),
             fullWidth = true, striped = true
         ),
         SubTitle(page.i18n("State tests")),
-        p(page.i18n("The tests whose name begins with Is (IsBehaviourActive, IsModifierActive, IsToricSelectionOn, IsVisible…) test the state of the simulation: they are written in the Condition of the modifier, never here. An actions formula that calls one of them is refused.")),
+        p(page.i18n("The tests whose name begins with Is (IsActive, IsToricSelectionOn, IsVisible…) test the state of the simulation: they are written in the Condition of the modifier, never here. An actions formula that calls one of them is refused.")),
+        p(page.i18n("The type of IsActive is written B for a behaviour, M for a simulation modifier and E for an execution block. Use(id) and Unuse(id) are the old spellings of Activate(id, M) and Inactivate(id, M): they are still accepted but obsolete.")),
         p(page.i18n("The identifiers are those displayed in the explorer, after the name: name (id). Arguments can be expressions built on the condition functions.")),
         p(page.i18n("fill is written after the other arguments, as the literal true or false: AddRect(1, 10, 0, 0, 9, 9, false) draws the border of the rectangle and EraseCircle(50, 50, 10, false) erases the ring of the disc. Omitting it means true, the solid shape, so a formula written before the flag existed keeps its meaning.")),
         p(page.i18n("AddRect and AddCircle draw their positions among the empty cells of the zone: asking for more agents than there are free cells adds only the free ones.")),
@@ -195,7 +194,7 @@ class ModifierEditController(
         ),
         HorizontalField(Label(page.i18n("Description")), descriptionController.container),
         HorizontalField(Label(page.i18n("Probability")), probabilityController.container),
-        HorizontalField(Label(page.i18n("Active")), BField(enabledSwitch)),
+        HorizontalField(Label(page.i18n("Active ?")), BField(enabledSwitch)),
         HorizontalField(
             Label(page.i18n("Condition")),
             BField(Control(helpButton("Condition of a modifier", listOf(conditionHelp)))),

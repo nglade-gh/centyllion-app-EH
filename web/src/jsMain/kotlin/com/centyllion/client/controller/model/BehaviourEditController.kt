@@ -1,6 +1,7 @@
 package com.centyllion.client.controller.model
 
 import bulma.*
+import bulma.extension.Switch
 import com.centyllion.client.controller.utils.EditableStringController
 import com.centyllion.client.controller.utils.formulaStringController
 import com.centyllion.client.controller.utils.blockTitle
@@ -23,6 +24,7 @@ class BehaviourEditController(
         if (old != new) {
             nameController.data = new.name
             descriptionController.data = new.description
+            enabledSwitch.checked = new.enabled
             probabilityController.data = "${new.probability}"
             agePredicatesController.data = new.agePredicates
             formulaController.data = new.formula
@@ -105,6 +107,7 @@ class BehaviourEditController(
             addCountPredicateButton.invisible = new
             nameController.readOnly = new
             descriptionController.readOnly = new
+            enabledSwitch.disabled = new
             probabilityController.readOnly = new
             agePredicatesController.readOnly = new
             formulaController.readOnly = new
@@ -129,6 +132,16 @@ class BehaviourEditController(
     val descriptionController = EditableStringController(data.description, page.i18n("Description"))
     { _, new, _ ->
         this.data = this.data.copy(description = new)
+    }
+
+    /** Activation of the behaviour, like the Active switch of a block or of a modifier. */
+    var onEnabledChange: (Boolean) -> Unit = { }
+
+    val enabledSwitch = Switch(
+        text = "", checked = data.enabled, rounded = true, outlined = true
+    ) { _, checked ->
+        this.data = this.data.copy(enabled = checked)
+        onEnabledChange(checked)
     }
 
     val probabilityController = editableDoubleController(
@@ -562,6 +575,7 @@ class BehaviourEditController(
         blockTitle(page.i18n("Misc")),
         HorizontalField(Label(page.i18n("Name")), nameController.container),
         HorizontalField(Label(page.i18n("Description")), descriptionController.container),
+        HorizontalField(Label(page.i18n("Active ?")), BField(enabledSwitch)),
         // middle block: conditions (graphical predicates in normal mode, formula in expert
         // mode) and the walls of the visible neighbourhood
         HtmlWrapper(createHr().also { it.classList.add("centy-block-separator") }),

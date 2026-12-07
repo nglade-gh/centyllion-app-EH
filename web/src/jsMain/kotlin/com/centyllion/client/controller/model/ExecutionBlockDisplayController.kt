@@ -4,10 +4,8 @@ import bulma.*
 import bulma.extension.Switch
 import com.centyllion.client.page.BulmaPage
 import com.centyllion.model.*
-import kotlinx.browser.document
 import org.w3c.dom.HTMLInputElement
 import org.w3c.dom.HTMLElement
-import org.w3c.dom.HTMLLabelElement
 import org.w3c.dom.events.Event
 import kotlin.properties.Delegates.observable
 
@@ -57,38 +55,27 @@ class ExecutionBlockDisplayController(
     }
 
     override var readOnly: Boolean by observable(false) { _, _, new ->
-        enabledInput.disabled = new
+        enabledSwitch.disabled = new
         mandatorySwitch.disabled = new
         upButton.disabled = new
         downButton.disabled = new
         deleteButton.disabled = new
     }
 
-    // --- activation of the block: a radio that can be switched back by clicking it ---
+    // --- activation of the block: a switch, like the behaviours and the modifiers ---
 
-    private val enabledInput: HTMLInputElement =
-        (document.createElement("input") as HTMLInputElement).apply {
-            type = "radio"
-            name = "block-enabled-${block.uuid}"
-            checked = block.enabled
-            setAttribute("data-block-id", "${block.id}")
-            title = page.i18n("Active")
-        }
+    private val enabledSwitch = Switch(
+        text = "", checked = block.enabled, size = Size.Small
+    ) { _, value -> onToggleEnabled(value) }
 
-    private val enabledToggle = HtmlWrapper(
-        (document.createElement("label") as HTMLLabelElement).apply {
-            classList.add("radio")
-            appendChild(enabledInput)
-        }
-    )
+    private val enabledToggle = enabledSwitch
 
     init {
-        enabledInput.addEventListener("click", { event: Event ->
-            event.stopPropagation()
-            val target = !data.enabled
-            enabledInput.checked = target
-            onToggleEnabled(target)
-        })
+        enabledSwitch.root.querySelector("input")?.let { input ->
+            input.setAttribute("data-block-id", "${block.id}")
+            input.setAttribute("title", page.i18n("Active ?"))
+        }
+        enabledSwitch.root.addEventListener("click", { event: Event -> event.stopPropagation() })
     }
 
     // --- execution on every step (probability 1) or with a probability ---
@@ -181,28 +168,15 @@ class ExecutionBlockDisplayController(
         enabled: Boolean, attribute: String, id: Int,
         toggle: (Boolean) -> Unit, transfer: () -> Unit
     ): Div {
-        // same radio as before, in the sub-list: it keeps the run time activation readable and
+        // same switch as the top-level rows: it keeps the run time activation readable and
         // keeps the data attribute the simulation loop looks for (data-behaviour-id…)
-        val input = (document.createElement("input") as HTMLInputElement).apply {
-            type = "radio"
-            name = "block-item-$attribute-${element.uuid}"
-            checked = enabled
-            setAttribute(attribute, "$id")
+        val enabledSwitch = Switch(text = "", checked = enabled, size = Size.Small) { _, value ->
+            toggle(value)
         }
-        input.addEventListener("click", { event: Event ->
-            event.stopPropagation()
-            // clicking a checked radio must be able to switch it off
-            val target = !enabled
-            input.checked = target
-            toggle(target)
-        })
-        val radio = HtmlWrapper(
-            (document.createElement("label") as HTMLLabelElement).apply {
-                classList.add("radio")
-                rootStyle(this)
-                appendChild(input)
-            }
-        )
+        enabledSwitch.root.querySelector("input")?.let { input ->
+            input.setAttribute(attribute, "$id")
+        }
+        enabledSwitch.root.addEventListener("click", { event: Event -> event.stopPropagation() })
 
         // the transfer button opens the dialog that moves or copies the element to another block
         val transferButton = iconButton(Icon("exchange-alt", Size.Small), ElementColor.None, rounded = true, size = Size.Small) {
@@ -214,7 +188,7 @@ class ExecutionBlockDisplayController(
 
         val row = Div(
             Level(
-                left = listOf(radio, visual, span(" $text")),
+                left = listOf(enabledSwitch, visual, span(" $text")),
                 right = listOf(transferButton),
                 mobile = true
             )
@@ -232,11 +206,6 @@ class ExecutionBlockDisplayController(
         row.root.addEventListener("mouseenter", { row.root.classList.add("has-background-light") })
         row.root.addEventListener("mouseleave", { row.root.classList.remove("has-background-light") })
         return row
-    }
-
-    private fun rootStyle(label: HTMLLabelElement) {
-        label.style.marginRight = "0.35rem"
-        label.style.marginBottom = "0"
     }
 
     private fun rebuildContent() {
@@ -313,7 +282,7 @@ class ExecutionBlockDisplayController(
     override fun refresh() {
         // an implicit block has no name of its own: it is shown with the default one
         titleLabel.text = "${data.name.ifBlank { page.i18n("Execution block") }} (${data.id})"
-        enabledInput.checked = data.enabled
+        enabledSwitch.checked = data.enabled
 
         val mandatory = data.probability == 1.0
         mandatorySwitch.checked = mandatory
@@ -331,6 +300,28 @@ class ExecutionBlockDisplayController(
         }
 
         rebuildContent()
+        syncEnabledFromContext()
+    }
+
+    /**
+     * The switches of the rows must show the activation of the model, even when an editor
+     * changed it while this row stayed on screen (the row itself is not rebuilt in that case).
+     */
+    private fun syncEnabledFromContext() {
+        val behaviours = context.behaviours.associateBy { it.id }
+        val behaviourInputs = content.root.querySelectorAll("input[data-behaviour-id]")
+        for (index in 0 until behaviourInputs.length) {
+            val input = behaviourInputs.item(index) as? HTMLInputElement ?: continue
+            val id = input.getAttribute("data-behaviour-id")?.toIntOrNull() ?: continue
+            behaviours[id]?.let { input.checked = it.enabled }
+        }
+        val modifiers = context.modifiers.associateBy { it.id }
+        val modifierInputs = content.root.querySelectorAll("input[data-modifier-id]")
+        for (index in 0 until modifierInputs.length) {
+            val input = modifierInputs.item(index) as? HTMLInputElement ?: continue
+            val id = input.getAttribute("data-modifier-id")?.toIntOrNull() ?: continue
+            modifiers[id]?.let { input.checked = it.enabled }
+        }
     }
 }
 
@@ -358,6 +349,11 @@ object ExecutionBlockRows {
 
     /** "+" of the behaviours of the first block displayed, when there is one. */
     fun firstAddBehaviourButton(): Button? = live().firstOrNull()?.addBehaviourButton
+
+    /** Refreshes every live block row, so the switches follow a change made in an editor. */
+    fun refreshAll() {
+        live().forEach { it.refresh() }
+    }
 
     /** Marks the row of [element] as selected in every block (a behaviour or a modifier). */
     fun markSelection(element: ModelElement?) {

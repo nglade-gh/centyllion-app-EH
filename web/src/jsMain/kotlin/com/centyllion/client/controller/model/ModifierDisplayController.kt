@@ -1,11 +1,9 @@
 package com.centyllion.client.controller.model
 
 import bulma.*
+import bulma.extension.Switch
 import com.centyllion.client.page.BulmaPage
 import com.centyllion.model.*
-import kotlinx.browser.document
-import org.w3c.dom.HTMLInputElement
-import org.w3c.dom.HTMLLabelElement
 import org.w3c.dom.events.Event
 import kotlin.properties.Delegates.observable
 
@@ -28,7 +26,7 @@ class ModifierDisplayController(
         if (old != new) {
             titleLabel.text = "${new.name} (${new.id})"
             probabilityButton.text = new.probability.toString()
-            enabledInput.checked = new.enabled
+            enabledSwitch.checked = new.enabled
             refresh()
         }
     }
@@ -38,28 +36,19 @@ class ModifierDisplayController(
     }
 
     override var readOnly: Boolean by observable(false) { _, _, new ->
-        enabledInput.disabled = new
+        enabledSwitch.disabled = new
         deleteButton.disabled = new
     }
 
     /**
-     * On/Off radio of the modifier. Native, because Bulma's Radio cannot be switched back by
-     * clicking it, and because the run loop finds these inputs by their data attribute.
+     * On/Off switch of the modifier. It carries the data attribute the run loop uses to
+     * synchronise the switches with the run time activation (Activate/Inactivate, M).
      */
-    private val enabledInput: HTMLInputElement =
-        (document.createElement("input") as HTMLInputElement).apply {
-            type = "radio"
-            name = "modifier-enabled-${modifier.uuid}"
-            checked = modifier.enabled
-            setAttribute("data-modifier-id", "${modifier.id}")
-        }
+    private val enabledSwitch = Switch(
+        text = "", checked = modifier.enabled, size = Size.Small
+    ) { _, value -> onEnabledChange(value) }
 
-    private val enabledToggle = HtmlWrapper(
-        (document.createElement("label") as HTMLLabelElement).apply {
-            classList.add("radio")
-            appendChild(enabledInput)
-        }
-    )
+    private val enabledToggle = enabledSwitch
 
     val titleLabel = Label("${modifier.name} (${modifier.id})")
 
@@ -74,12 +63,11 @@ class ModifierDisplayController(
     }
 
     init {
-        enabledInput.addEventListener("click", { event: Event ->
-            event.stopPropagation()
-            val target = !data.enabled
-            enabledInput.checked = target
-            onEnabledChange(target)
-        })
+        enabledSwitch.root.querySelector("input")?.let { input ->
+            input.setAttribute("data-modifier-id", "${modifier.id}")
+            input.setAttribute("title", page.i18n("Active ?"))
+        }
+        enabledSwitch.root.addEventListener("click", { event: Event -> event.stopPropagation() })
         deleteButton.root.addEventListener("click", { event: Event -> event.stopPropagation() })
     }
 
@@ -94,8 +82,10 @@ class ModifierDisplayController(
     )
 
     override fun refresh() {
-        titleLabel.text = "${data.name} (${data.id})"
-        probabilityButton.text = data.probability.toString()
-        enabledInput.checked = data.enabled
+        // the editor may have changed the modifier while this row stayed on screen
+        val current = context.modifiers.firstOrNull { it.uuid == data.uuid } ?: data
+        titleLabel.text = "${current.name} (${current.id})"
+        probabilityButton.text = current.probability.toString()
+        enabledSwitch.checked = current.enabled
     }
 }

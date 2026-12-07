@@ -95,6 +95,7 @@ class ExecutionBlockTest {
                     behaviours = listOf(behaviour)
                 ),
                 ExecutionBlock(
+                    id = 1,
                     name = "Division",
                     enabled = false,
                     probability = 0.0,
