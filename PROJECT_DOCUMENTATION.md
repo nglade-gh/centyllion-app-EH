@@ -456,7 +456,8 @@ Add(0, 1, 0), Remove(1, 0, 0), Move(0, 0, 0, 1, 0), SetField(2, 0, 0, 0.5)
 Un `SimulationModifier` (`name`, `description`, `formula`, `actions`, `probability`, `id`,
 `enabled`) est le **seul** endroit où les méta-actions sont admises : `validateActionFormula()`
 les refuse dans un comportement, `validateModifierActions()` n'accepte qu'elles. Elles tournent
-une fois par pas, hors de toute case, après les comportements.
+une fois par pas, hors de toute case, au début du pas et avant les comportements : leurs actions
+appartiennent à l'état que ce pas calcule. Le premier pas porte le numéro 1.
 
 **Règle de casse** : méta-fonctions et méta-tests en **majuscule** (`Pause`, `AddRect`,
 `IsVisible`), fonctions de formule et prédicats en **minuscules** (`abs`, `min`, `max`, `sin`,

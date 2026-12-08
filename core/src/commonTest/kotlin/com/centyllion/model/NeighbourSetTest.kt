@@ -181,12 +181,12 @@ class NeighbourSetTest {
         )
         assertNull(validatePredicateFormula("hasAnyOf({0}) || count(2) > 3"))
         assertNull(validatePredicateFormula("!hasAllOf({0,1}) ? true : hasExactly({2})"))
-        // and the composition runs: the grain 0 converts only from step 4 on (the first step is 0)
+        // and the composition runs: the grain 0 converts only from step 4 on (the first step is 1)
         val simulator = Simulator(
             model("hasAnyOf({1}) && step > 3"),
             simulation(Triple(1, 1, 0), Triple(2, 1, 1))
         )
-        repeat(4) { simulator.oneStep() }
+        repeat(3) { simulator.oneStep() }
         assertEquals(1, simulator.grainsCounts()[0] ?: 0, "up to step 3 the rule must not fire")
         simulator.oneStep()
         assertEquals(2, simulator.grainsCounts()[1] ?: 0, "from step 4 on the rule fires")

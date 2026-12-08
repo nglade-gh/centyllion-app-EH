@@ -343,8 +343,10 @@ Add(0, 1, 0), Remove(1, 0, 0), Move(0, 0, 0, 1, 0), SetField(2, 0, 0, 0.5)
 
 Les méta-actions ne s'écrivent **plus** dans un comportement : `validateActionFormula()` les
 refuse. Elles vivent dans la formule d'actions d'un **modificateur de simulation**
-(`model.modifiers[]`), exécutée une fois par pas, après les comportements, quand sa condition
-est vraie.
+(`model.modifiers[]`), exécutée une fois par pas, **au début du pas et avant les comportements**,
+quand sa condition est vraie : ses actions font partie de l'état que ce pas calcule. La condition
+lit l'état laissé par le pas précédent, c'est-à-dire l'état d'entrée du pas courant. Le premier pas
+porte le numéro 1.
 
 **Règle de casse** : les méta-fonctions et les méta-tests commencent par une **majuscule** ; les
 fonctions de formule et les prédicats restent en **minuscules** (`abs`, `min`, `max`, `sin`,

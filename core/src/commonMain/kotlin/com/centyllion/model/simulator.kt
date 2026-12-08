@@ -605,6 +605,25 @@ class Simulator(
         activationSnapshot()
         modifierSnapshot()
         blockSnapshot()
+        // The step is counted before anything is computed: the state this call leaves behind is
+        // the state of step [step]. A formula reading `step` — a behaviour condition, a field
+        // formula, a block predicate, a modifier — therefore describes the step being computed,
+        // not the one before it.
+        step += 1
+
+        // The modifiers of the step act before its behaviours: their actions (agents, fields,
+        // activation) belong to the state the step reads, instead of landing after the pass and
+        // being seen only by the next one. Their condition is evaluated on the state left by the
+        // previous step, which is the state at the beginning of this one.
+        modifiersChanged = false
+        // a command belongs to one step: a view that did not drain the previous queue (a UI
+        // without grid edition, for instance) must not accumulate it forever
+        gridCommands.clear()
+        // likewise, a control request belongs to the step that emitted it
+        clearControlRequests()
+        val blocks = runnableBlocks()
+        applyModifiers(blocks, model.executionBlocks.isEmpty())
+
         // In parallel mode, prepare the next-state buffers and pre-increment ages
         // so that all behaviours are computed from the state at the start of the step.
         if (parallelUpdate) {
@@ -619,13 +638,13 @@ class Simulator(
         // the pristine one, so that a second execution block sees the first one's effects
         inStep = true
         try {
-            return oneStepInternal()
+            return oneStepInternal(blocks)
         } finally {
             inStep = false
         }
     }
 
-    private fun oneStepInternal(): Pair<Collection<ApplicableBehavior>, Collection<Int>> {
+    private fun oneStepInternal(blocks: List<ExecutionBlock>): Pair<Collection<ApplicableBehavior>, Collection<Int>> {
         // a meta-action runs once per behaviour and per step, not once per cell
         metaActionsDone.clear()
 
@@ -646,7 +665,6 @@ class Simulator(
         // Execution blocks run one after the other, each pass covering the whole grid:
         // their order is the order of the model. A single implicit block keeps the
         // historical path (one pass, every behaviour, same random draws).
-        val blocks = runnableBlocks()
         // every behaviour applied during the step, passes taken in order
         val executed = mutableListOf<ApplicableBehavior>()
 
@@ -719,20 +737,6 @@ class Simulator(
             ages = nextAges
             nextAges = tmpAges
         }
-
-        // the modifiers act once per step, after the behaviours, on the state of the step
-        // that has just been computed (same step number as the behaviours saw)
-        modifiersChanged = false
-        // a command belongs to one step: a view that did not drain the previous queue (a UI
-        // without grid edition, for instance) must not accumulate it forever
-        gridCommands.clear()
-        // likewise, a control request belongs to the step that emitted it: a loop that did not
-        // consume the previous one must not accumulate it
-        clearControlRequests()
-        applyModifiers(blocks, model.executionBlocks.isEmpty())
-
-        // count a step
-        step += 1
 
         return executed to dead
     }
@@ -1516,7 +1520,8 @@ class Simulator(
             if (executed != null) {
                 // the step counter is incremented after the modifiers, so the entry carries the
                 // number the interface displays once the step is over (same rule as a capture name)
-                journal.add(step + 1, JournalLevel.META, journalMetaAction(locale, executed))
+                // the step is counted before the modifiers run: the entry carries it as is
+                journal.add(step, JournalLevel.META, journalMetaAction(locale, executed))
             }
         }
     }

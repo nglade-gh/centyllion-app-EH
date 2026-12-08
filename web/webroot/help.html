@@ -476,7 +476,7 @@ Actions           : Remove(0,0,0), Remove(1,-1,0), Add(0,0,0)</code></pre>
   </p>
   <p>
     Dans un bloc, les comportements n'ont <strong>aucune priorité</strong> les uns sur les autres. Les
-    modificateurs du bloc s'exécutent avec lui, <strong>après</strong> le calcul des comportements du pas,
+    modificateurs du bloc s'exécutent avec lui, <strong>avant</strong> le calcul des comportements du pas,
     dans l'ordre des blocs. Pendant un pas, un bloc lit la grille telle que le bloc précédent l'a
     laissée : deux blocs successifs ne voient donc pas le même état.
   </p>
@@ -1081,7 +1081,7 @@ Actions   : Capture()
 # au pas 20, l'image de la vue de simulation est enregistrée</code></pre>
 
   <h3>9.1 Quand l'image est prise</h3>
-  <p>Comme toute méta-action, <code>Capture()</code> s'exécute une fois par pas, après les comportements, à la fin du pas dont la condition est vraie. L'image est prise <b>juste après le rendu complet</b> de ce pas, avant que le pas suivant ne repeigne le canevas : elle montre exactement l'état obtenu par le pas déclencheur, avec la grille, les champs et la sélection tels qu'ils sont affichés.</p>
+  <p>Comme toute méta-action, <code>Capture()</code> s'exécute une fois par pas, au début du pas dont la condition est vraie, avant les comportements de ce pas. L'image est prise <b>juste après le rendu complet</b> de ce pas, avant que le pas suivant ne repeigne le canevas : elle montre exactement l'état obtenu par le pas déclencheur, avec la grille, les champs et la sélection tels qu'ils sont affichés.</p>
   <p>Le cœur de la simulation <b>ne dessine rien</b> : il ne fait qu'incrémenter un compteur (<code>Simulator.captureRequestCount</code>, construit sur le modèle de <code>modifierPauseCount</code>). La vue lit ce compteur après le pas (<code>consumeCaptureRequest()</code>), encode le canevas puis remet le compteur à zéro : tout le rendu reste dans la vue.</p>
 
   <h3>9.2 Nom du fichier</h3>

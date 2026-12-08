@@ -107,7 +107,7 @@ class ActivationTargetsTest {
             actions = "Add(2, 5)"
         )
         val modifier = SimulationModifier(
-            name = "switch", id = 0, formula = "step == 0", actions = modifierActions
+            name = "switch", id = 0, formula = "step == 1", actions = modifierActions
         )
         return GrainModel(
             name = "activation",
@@ -195,13 +195,13 @@ class ActivationTargetsTest {
     }
 
     /** A grid where cell 0 holds an agent that feeds field 0. */
-    private fun fieldModel(modifierActions: String): GrainModel {
+    private fun fieldModel(modifierActions: String, formula: String = "step == 1"): GrainModel {
         val grain = Grain(
             id = 0, name = "a", color = "Lime", movementProbability = 0.0,
             fieldProductions = mapOf(0 to 0.5f)
         )
         val modifier = SimulationModifier(
-            name = "switch", id = 0, formula = "step == 0", actions = modifierActions
+            name = "switch", id = 0, formula = formula, actions = modifierActions
         )
         return GrainModel(
             name = "field activation",
@@ -213,37 +213,46 @@ class ActivationTargetsTest {
 
     @Test
     fun testInactivatingAFieldFreezesIt() {
-        val simulator = Simulator(fieldModel("Inactivate(0, F)"), createSimulation("field", size = 10) { if (it == 0) 0 else -1 })
+        // the field lives during step 1; the modifier of step 2 turns it off before that step runs
+        val simulator = Simulator(
+            fieldModel("Inactivate(0, F)", formula = "step == 2"),
+            createSimulation("field", size = 10) { if (it == 0) 0 else -1 }
+        )
         assertTrue(simulator.isFieldActive(0))
 
         simulator.oneStep()
-        assertFalse(simulator.isFieldActive(0), "the modifier inactivated the field")
+        assertTrue(simulator.isFieldActive(0), "step 1 leaves the field alone")
         val frozen = simulator.fields[0]!!.copyOf()
-        assertTrue(frozen.max() > 0.1f, "the field was computed during the step that inactivated it")
+        assertTrue(frozen.max() > 0.1f, "the field was computed during step 1")
 
         simulator.oneStep()
+        assertFalse(simulator.isFieldActive(0), "the modifier of step 2 turned the field off")
         assertTrue(frozen.contentEquals(simulator.fields[0]!!), "an inactive field no longer evolves")
+
+        simulator.oneStep()
+        assertTrue(frozen.contentEquals(simulator.fields[0]!!), "it stays frozen at the following step")
     }
 
     @Test
     fun testActivatingAFieldMakesItLiveAgain() {
-        // frozen at step 1, live again at step 2: the field must start evolving again
-        val model = fieldModel("Inactivate(0, F)").let { model ->
+        // frozen at step 2, live again at step 4: the field must start evolving again
+        val model = fieldModel("Inactivate(0, F)", formula = "step == 2").let { model ->
             model.copy(modifiers = model.modifiers + SimulationModifier(
-                name = "resume", id = 1, formula = "step == 1", actions = "Activate(0, F)"
+                name = "resume", id = 1, formula = "step == 4", actions = "Activate(0, F)"
             ))
         }
         val simulator = Simulator(model, createSimulation("field", size = 10) { if (it == 0) 0 else -1 })
 
-        simulator.oneStep()
+        simulator.oneStep()  // step 1: the field lives
+        simulator.oneStep()  // step 2: frozen before the pass
         assertFalse(simulator.isFieldActive(0))
         val frozen = simulator.fields[0]!!.copyOf()
 
-        simulator.oneStep()
-        assertTrue(simulator.isFieldActive(0), "the second modifier brought the field back")
-        assertTrue(frozen.contentEquals(simulator.fields[0]!!), "the step that reactivated it did not compute it")
+        simulator.oneStep()  // step 3: still frozen
+        assertTrue(frozen.contentEquals(simulator.fields[0]!!), "a frozen field stays put")
 
-        simulator.oneStep()
+        simulator.oneStep()  // step 4: brought back before the pass, so it is computed again
+        assertTrue(simulator.isFieldActive(0), "the second modifier brought the field back")
         assertTrue(!frozen.contentEquals(simulator.fields[0]!!), "an active field keeps evolving")
     }
 
