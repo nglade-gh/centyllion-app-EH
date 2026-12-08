@@ -81,10 +81,12 @@ class NetbioDynEvaluator(
         "z" -> z
         "current" -> current
         // type codes of the activation state tests and meta-actions: B behaviour, M modifier,
-        // E execution block. They are numbers so that IsActive(id, B) is an ordinary call.
+        // E execution block, F field. They are numbers so that IsActive(id, B) is an ordinary
+        // call.
         "B" -> ActivationTarget.Behaviour.numericCode.v
         "M" -> ActivationTarget.Modifier.numericCode.v
         "E" -> ActivationTarget.Block.numericCode.v
+        "F" -> ActivationTarget.Field.numericCode.v
         else -> super.variable(name)
     }
 
@@ -198,6 +200,7 @@ class NetbioDynEvaluator(
                     ActivationTarget.Behaviour -> (sim != null && sim.isRuntimeEnabled(id)).v
                     ActivationTarget.Modifier -> (sim != null && sim.isModifierUsed(id)).v
                     ActivationTarget.Block -> (sim != null && sim.isBlockActive(id)).v
+                    ActivationTarget.Field -> (sim != null && sim.isFieldActive(id)).v
                 }
             }
             "IsBehaviourActive" -> {
@@ -230,14 +233,14 @@ class NetbioDynEvaluator(
         return value.int
     }
 
-    /** The type code of `IsActive(id, B|M|E)`, with a clear message for an unknown code. */
+    /** The type code of `IsActive(id, B|M|E|F)`, with a clear message for an unknown code. */
     private fun activationTargetArgument(name: String, args: List<Value>): ActivationTarget {
         val value = args[1]
         if (value is BooleanValue) throw EvaluationException(
-            "$name expects a type B (behaviour), M (modifier) or E (execution block), not a boolean"
+            "$name expects a type B (behaviour), M (modifier), E (execution block) or F (field), not a boolean"
         )
         return ActivationTarget.fromNumeric(value.int) ?: throw EvaluationException(
-            "$name expects a type B (behaviour), M (modifier) or E (execution block), got ${value.int}"
+            "$name expects a type B (behaviour), M (modifier), E (execution block) or F (field), got ${value.int}"
         )
     }
 

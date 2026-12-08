@@ -423,7 +423,7 @@ la reprise automatique.
 `AddCircle(id, N, x, y, radius[, fill])`, `DrawLine(id, x1, y1, x2, y2)`,
 `EraseRect(x1, y1, x2, y2[, fill])` / `EraseRect(id, x1, y1, x2, y2[, fill])`,
 `EraseCircle(x, y, radius[, fill])` / `EraseCircle(id, x, y, radius[, fill])`, `Erase(id)`,
-`Activate(id[, B|M|E])`, `Inactivate(id[, B|M|E])`.
+`Activate(id[, B|M|E|F])`, `Inactivate(id[, B|M|E|F])` (F = champ, figé tant qu'il est inactif).
 
 Le drapeau **`fill`** des quatre formes est un **littéral** `true` / `false`, écrit en dernier
 (`AddRect(1, 10, 0, 0, 9, 9, false)`) : `true` (le défaut quand il est omis) trace la forme pleine,
@@ -448,7 +448,7 @@ presse-papiers) avant de vider la mémoire. `Unselect()` ne fait que cela : ni l
 mémoire ne changent — l'action « Déselectionner » existe donc déjà, dans la barre d'édition
 (bouton, Ctrl+Maj+S, clic droit dans la sélection) comme dans les formules.
 
-**Tests d'état**, réservés à la condition d'un modificateur : `IsActive(id, B|M|E)`,
+**Tests d'état**, réservés à la condition d'un modificateur : `IsActive(id, B|M|E|F)`,
 `IsToricSelectionOn()`, `IsOverwritingOn()`, `IsVisible(id)`.
 
 `pause()` en minuscules reste accepté comme **alias de compatibilité** de `Pause()` pour les

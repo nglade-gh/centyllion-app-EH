@@ -521,16 +521,6 @@ class ModelController(
                         ?.takeIf { it.data.uuid == controller.data.uuid }
                         ?.let { it.data = it.data.copy(enabled = enabled) }
                 }
-                controller.onToggleMandatory = { mandatory ->
-                    data = data.copy(
-                        model = data.model.updateBlock(
-                            controller.data,
-                            controller.data.copy(
-                                probability = if (mandatory) 1.0 else PROBABILISTIC_DEFAULT
-                            )
-                        )
-                    )
-                }
                 controller.onMoveUp = { data = data.copy(model = data.model.moveBlock(controller.data, -1)) }
                 controller.onMoveDown = { data = data.copy(model = data.model.moveBlock(controller.data, 1)) }
                 controller.onDelete = {

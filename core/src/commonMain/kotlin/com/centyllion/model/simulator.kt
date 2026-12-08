@@ -315,6 +315,17 @@ class Simulator(
     /** True when the agents of type [grainId] are visible in the simulation view. */
     fun isGrainVisible(grainId: Int): Boolean = grainId !in hiddenGrains
 
+    /**
+     * Ids of the fields inactivated at run time by `Inactivate(id, F)`, empty by default: every
+     * field is active. An inactive field is frozen — no production, no diffusion, no decay — and
+     * keeps the values it had when it was inactivated.
+     */
+    var inactiveFields: Set<Int> = emptySet()
+        private set
+
+    /** True when the field [fieldId] is updated at each step (an unknown id counts as active). */
+    fun isFieldActive(fieldId: Int): Boolean = fieldId !in inactiveFields
+
     /** Shows or hides the agents of type [grainId] (the view repaints and updates its switches). */
     fun setGrainHidden(grainId: Int, hidden: Boolean) {
         // unknown id: ignored, like the view does (the model may have changed since the formula).
@@ -386,6 +397,14 @@ class Simulator(
                 val index = model.executionBlocks.indexOfFirst { it.id == id }
                 if (index >= 0 && index < runtimeBlockEnabled.size && runtimeBlockEnabled[index] != active) {
                     runtimeBlockEnabled[index] = active
+                    activationChanged = true
+                }
+            }
+            ActivationTarget.Field -> {
+                // unknown field: ignored, like the view does with an unknown identifier
+                val known = model.fields.any { it.id == id }
+                if (known && (id in inactiveFields) == active) {
+                    inactiveFields = if (active) inactiveFields - id else inactiveFields + id
                     activationChanged = true
                 }
             }
@@ -1076,6 +1095,15 @@ class Simulator(
             val field = model.fields[slot]
             val current = fields[slot]
             val next = nextFields[slot]
+
+            // an inactive field is frozen: its values pass through unchanged, and the production,
+            // the diffusion and the decay of the step are not applied to it
+            if (next != null && current != null && !isFieldActive(field.id)) {
+                next[i] = current[i]
+                currentFieldAmounts[slot] += next[i]
+                continue
+            }
+
             val count = field.allowedDirection.size
 
             var permeableSum = 0f
@@ -1120,6 +1148,8 @@ class Simulator(
         activationSnapshot().copyInto(runtimeEnabled)
         modifierSnapshot().copyInto(runtimeModifierEnabled)
         blockSnapshot().copyInto(runtimeBlockEnabled)
+        // every field is live again after a rewind
+        inactiveFields = emptySet()
         activationChanged = true
         clearControlRequests()
         // a rewind or a restart discards the pauses that were not shown yet

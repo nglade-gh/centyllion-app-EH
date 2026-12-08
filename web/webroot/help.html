@@ -436,9 +436,6 @@ Actions           : Remove(0,0,0), Remove(1,-1,0), Add(0,0,0)</code></pre>
   </p>
   <ul>
     <li>un <strong>bouton d'activation</strong> : un bloc inactif n'est jamais exécuté ;</li>
-    <li>un <strong>interrupteur d'exécution obligatoire</strong> : allumé, le bloc s'exécute à chaque pas
-      (probabilité 1) ; éteint, il s'exécute avec une probabilité (0,5 par défaut, valeur exacte
-      réglée dans l'onglet <em>Modèle</em>) ;</li>
     <li>un <strong>chevron</strong> qui replie ou déplie son contenu ;</li>
     <li>deux <strong>flèches</strong> qui le déplacent dans l'ordre d'exécution — cet ordre compte : les
       blocs passent l'un après l'autre, chacun sur toute la grille.</li>
@@ -447,6 +444,12 @@ Actions           : Remove(0,0,0), Remove(1,-1,0), Add(0,0,0)</code></pre>
     Le contenu déplié est un sous-explorateur : les <strong>comportements</strong> du bloc, puis ses
     <strong>modificateurs</strong>. Un clic sur l'un d'eux le sélectionne et ouvre son éditeur habituel,
     exactement comme avant ; le <code>+</code> d'une des deux sections en ajoute un à ce bloc.
+  </p>
+  <p>
+    Le <strong>type d'exécution</strong> se règle dans l'onglet <em>Modèle</em>, sur le bloc :
+    <em>Exécution obligatoire</em> (le défaut) exécute le bloc à chaque pas, sans aucun tirage ;
+    <em>Exécution probabiliste</em> fait apparaître le champ de probabilité et tire, une fois par pas
+    et pour la grille entière, s'il exécute le bloc ou non.
   </p>
   <p>
     Un comportement ou un modificateur appartient à un seul bloc. Une ligne ne peut pas être
@@ -460,8 +463,9 @@ Actions           : Remove(0,0,0), Remove(1,-1,0), Add(0,0,0)</code></pre>
   </p>
   <ol>
     <li>il est <strong>actif</strong> ;</li>
-    <li>son <strong>tirage de probabilité</strong> est favorable — le tirage est fait une seule fois par pas,
-      pour la grille entière, pas case par case ;</li>
+    <li>son <strong>tirage de probabilité</strong> est favorable — en exécution probabiliste seulement : le
+      tirage est fait une seule fois par pas, pour la grille entière, pas case par case. En
+      exécution obligatoire, aucun tirage n'est fait ;</li>
     <li>son <strong>prédicat</strong> est vrai — il est évalué une seule fois par pas, lui aussi.</li>
   </ol>
   <p>
@@ -886,17 +890,19 @@ Comportement "Reproduction" : 0 → 0, voisin (1) : 1 → 1, formule : count(0) 
     <li><code>IsActive(id, B)</code> — 1 quand le comportement <code>id</code> est actif, 0 quand il est inactif.</li>
     <li><code>IsActive(id, M)</code> — 1 quand le modificateur <code>id</code> est actif, 0 quand il est inactif.</li>
     <li><code>IsActive(id, E)</code> — 1 quand le bloc d'exécution <code>id</code> est actif, 0 quand il est inactif.</li>
+    <li><code>IsActive(id, F)</code> — 1 quand le champ <code>id</code> est actif, 0 quand il est figé.</li>
     <li><code>IsToricSelectionOn()</code> — 1 quand « Torique ? » est actif, 0 sinon.</li>
     <li><code>IsOverwritingOn()</code> — 1 quand « Écraser ? » est actif, 0 sinon.</li>
     <li><code>IsVisible(id)</code> — 1 quand les agents de type <code>id</code> sont visibles dans la vue, 0 quand ils sont masqués (par <code>Hide(id)</code> ou par l'interrupteur de l'explorateur).</li>
   </ul>
   <pre><code>Condition : IsActive(0, B) &amp;&amp; IsVisible(0)
 Actions   : Inactivate(1, E), AllowOverwriting(true)</code></pre>
-  <p>Le type s'écrit <code>B</code> pour un comportement, <code>M</code> pour un modificateur et <code>E</code> pour un bloc d'exécution. Les anciens <code>IsBehaviourActive(id)</code> et <code>IsModifierActive(id)</code> restent acceptés pour les modèles déjà enregistrés, mais ils sont <b>obsolètes</b> : écrivez <code>IsActive(id, B)</code> et <code>IsActive(id, M)</code>.</p>
+  <p>Le type s'écrit <code>B</code> pour un comportement, <code>M</code> pour un modificateur, <code>E</code> pour un bloc d'exécution et <code>F</code> pour un champ. Les anciens <code>IsBehaviourActive(id)</code> et <code>IsModifierActive(id)</code> restent acceptés pour les modèles déjà enregistrés, mais ils sont <b>obsolètes</b> : écrivez <code>IsActive(id, B)</code> et <code>IsActive(id, M)</code>.</p>
   <p>La négation s'écrit avec l'opérateur <code>!</code> : <code>!IsActive(0, B)</code>. Il n'existe pas de test « inactif » séparé. Une formule d'actions qui contient un test (<code>IsActive(0, B)</code>, <code>IsVisible(0)</code>…) est refusée, et la condition d'un comportement aussi : ces tests décrivent la simulation entière et la vue, pas la cellule d'un comportement.</p>
 
-  <h3>7.2.1 Activer et désactiver un comportement, un modificateur ou un bloc</h3>
-  <p>Deux méta-actions changent l'état d'activation à l'exécution, sans modifier le modèle enregistré : <code>Activate(id, B|M|E)</code> active et <code>Inactivate(id, B|M|E)</code> désactive. Le type suit la même convention que <code>IsActive</code> : <code>B</code> comportement, <code>M</code> modificateur, <code>E</code> bloc d'exécution.</p>
+  <h3>7.2.1 Activer et désactiver un comportement, un modificateur, un bloc ou un champ</h3>
+  <p>Deux méta-actions changent l'état d'activation à l'exécution, sans modifier le modèle enregistré : <code>Activate(id, B|M|E|F)</code> active et <code>Inactivate(id, B|M|E|F)</code> désactive. Le type suit la même convention que <code>IsActive</code> : <code>B</code> comportement, <code>M</code> modificateur, <code>E</code> bloc d'exécution, <code>F</code> champ.</p>
+  <p>Un champ inactif est <b>figé</b> : il n'est plus mis à jour — ni production, ni diffusion, ni décroissance — et garde les valeurs qu'il avait au pas où il a été inactivé. <code>Activate(id, F)</code> le remet en marche à partir de ces valeurs. Le changement prend effet au pas suivant, comme pour les comportements et les blocs, puisque les modificateurs s'exécutent après le calcul du pas.</p>
   <pre><code>Condition : step == 10
 Actions   : Inactivate(1, E)
 # au pas 10, le bloc 1 cesse de s'exécuter ; il reste affiché, mais inactif

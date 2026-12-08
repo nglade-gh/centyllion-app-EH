@@ -15,13 +15,19 @@ enum class ActivationTarget(val code: String, val numericCode: Int) {
     Modifier("M", 1),
 
     /** An execution block: `E`. */
-    Block("E", 2);
+    Block("E", 2),
+
+    /**
+     * A field: `F`. An inactive field is frozen: it is no longer updated — no production, no
+     * diffusion, no decay — and keeps the values it had when it was inactivated.
+     */
+    Field("F", 3);
 
     companion object {
         /** Target written in a formula (`B`, `M` or `E`), or null when the code is unknown. */
         fun fromCode(code: String): ActivationTarget? = entries.firstOrNull { it.code == code }
 
-        /** Target read from the numeric type argument of [IsActive] (`B` = 0, `M` = 1, `E` = 2). */
+        /** Target read from the numeric type argument of [IsActive] (`B` = 0, `M` = 1, `E` = 2, `F` = 3). */
         fun fromNumeric(code: Int): ActivationTarget? = entries.firstOrNull { it.numericCode == code }
     }
 }
@@ -170,14 +176,16 @@ sealed class Action {
     data class EraseAll(val grain: Expression) : Action()
 
     /**
-     * Activates a behaviour, a simulation modifier or an execution block by its identifier
-     * (no effect when already active).
+     * Activates a behaviour, a simulation modifier, an execution block or a field by its
+     * identifier (no effect when already active). Activating a field makes it live again: it
+     * resumes its production, diffusion and decay from the values it froze at.
      */
     data class Activate(val targetId: Expression, val target: ActivationTarget = ActivationTarget.Behaviour) : Action()
 
     /**
-     * Inactivates a behaviour, a simulation modifier or an execution block by its identifier
-     * (no effect when already inactive).
+     * Inactivates a behaviour, a simulation modifier, an execution block or a field by its
+     * identifier (no effect when already inactive). An inactive field is frozen: its values
+     * stay those of the step where it was inactivated.
      */
     data class Inactivate(val targetId: Expression, val target: ActivationTarget = ActivationTarget.Behaviour) : Action()
 
@@ -261,7 +269,7 @@ private val shapeActions: Set<String> = setOf("AddRect", "AddCircle", "EraseRect
 
 private const val availableActions =
     "Add, Remove, Move, SetField, AddField, ClearField, Pause, RunOneStep, RunNStep, Rewind, Restart, Capture, " +
-        "AddRect, AddCircle, EraseRect, EraseCircle, Erase, Activate(id[, B|M|E]), Inactivate(id[, B|M|E]), DrawLine " +
+        "AddRect, AddCircle, EraseRect, EraseCircle, Erase, Activate(id[, B|M|E|F]), Inactivate(id[, B|M|E|F]), DrawLine " +
         "(obsolete names still accepted: pause, AddDisc, EraseDisc, Use, Unuse)"
 
 /** Grid commands of the meta-actions: they are parsed by [parseGridCommandCall]. */
@@ -351,11 +359,11 @@ fun String.parseActionFormula(allowMeta: Boolean = true): List<Action> {
                 2 -> {
                     val code = argTexts[1].trim()
                     ActivationTarget.fromCode(code) ?: throw IllegalArgumentException(
-                        "$name expects a type among B (behaviour), M (modifier), E (execution block), got '$code'"
+                        "$name expects a type among B (behaviour), M (modifier), E (execution block), F (field), got '$code'"
                     )
                 }
                 else -> throw IllegalArgumentException(
-                    "$name expects 1 argument, plus an optional type B, M or E, got ${argTexts.size} arguments"
+                    "$name expects 1 argument, plus an optional type B, M, E or F, got ${argTexts.size} arguments"
                 )
             }
             else -> null

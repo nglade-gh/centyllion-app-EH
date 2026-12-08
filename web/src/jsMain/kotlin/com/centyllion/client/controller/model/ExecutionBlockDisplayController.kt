@@ -15,14 +15,18 @@ const val executionBlockIcon = "layer-group"
 /** Probability given to a block when it stops being executed on every step. */
 const val PROBABILISTIC_DEFAULT = 0.5
 
+/** Values of the execution type list: mandatory on every step, or probabilistic. */
+const val MANDATORY_EXECUTION = "mandatory"
+const val PROBABILISTIC_EXECUTION = "probabilistic"
+
 /**
  * Row of an execution block in the explorer, in the place the behaviours used to take.
  *
- * A block is shown with its name and identifier, its activation radio, a switch telling whether
- * it runs on every step (probability 1) or only with a probability, an error-free folding
- * chevron, and the two arrows that move it in the execution order. Its content — the behaviours
- * and the modifiers it owns — is a sub-list: a click on one of them selects it and opens its
- * usual editor, exactly as the flat lists did before.
+ * A block is shown with its name and identifier, its activation radio, an error-free folding
+ * chevron, and the two arrows that move it in the execution order. Whether it runs on every step
+ * or with a probability is chosen in its editor (Model tab), not here. Its content — the
+ * behaviours and the modifiers it owns — is a sub-list: a click on one of them selects it and
+ * opens its usual editor, exactly as the flat lists did before.
  *
  * The controller root is a [Column], like the other rows of the explorer, so the `is-selected`
  * mark of the editor works the same way.
@@ -34,7 +38,6 @@ class ExecutionBlockDisplayController(
 ) : Controller<ExecutionBlock, GrainModel, Column> {
 
     var onToggleEnabled: (Boolean) -> Unit = { }
-    var onToggleMandatory: (Boolean) -> Unit = { }
     var onMoveUp: () -> Unit = { }
     var onMoveDown: () -> Unit = { }
     var onDelete: () -> Unit = { }
@@ -56,7 +59,6 @@ class ExecutionBlockDisplayController(
 
     override var readOnly: Boolean by observable(false) { _, _, new ->
         enabledSwitch.disabled = new
-        mandatorySwitch.disabled = new
         upButton.disabled = new
         downButton.disabled = new
         deleteButton.disabled = new
@@ -76,19 +78,6 @@ class ExecutionBlockDisplayController(
             input.setAttribute("title", page.i18n("Active ?"))
         }
         enabledSwitch.root.addEventListener("click", { event: Event -> event.stopPropagation() })
-    }
-
-    // --- execution on every step (probability 1) or with a probability ---
-
-    private val mandatorySwitch = Switch(
-        text = "", checked = block.probability == 1.0, size = Size.Small
-    ) { _, value -> onToggleMandatory(value) }
-
-    /** Probability of a probabilistic block, displayed next to the switch. */
-    val probabilityLabel = Label("").apply {
-        root.classList.add("is-size-7", "has-text-grey")
-        root.style.marginLeft = "0.35rem"
-        root.style.marginBottom = "0"
     }
 
     val titleLabel = Label("${block.name} (${block.id})")
@@ -125,7 +114,6 @@ class ExecutionBlockDisplayController(
         listOf(upButton, downButton, deleteButton, chevronButton).forEach { button ->
             button.root.addEventListener("click", { event: Event -> event.stopPropagation() })
         }
-        mandatorySwitch.root.addEventListener("click", { event: Event -> event.stopPropagation() })
         ExecutionBlockRows.register(this)
     }
 
@@ -263,7 +251,7 @@ class ExecutionBlockDisplayController(
     )
 
     private val executionHeader = Level(
-        left = listOf(mandatorySwitch, probabilityLabel),
+        left = emptyList(),
         right = listOf(deleteButton),
         mobile = true
     )
@@ -283,11 +271,6 @@ class ExecutionBlockDisplayController(
         // an implicit block has no name of its own: it is shown with the default one
         titleLabel.text = "${data.name.ifBlank { page.i18n("Execution block") }} (${data.id})"
         enabledSwitch.checked = data.enabled
-
-        val mandatory = data.probability == 1.0
-        mandatorySwitch.checked = mandatory
-        probabilityLabel.text = if (mandatory) "" else "${data.probability}"
-        probabilityLabel.root.style.display = if (mandatory) "none" else ""
 
         val index = context.executionBlocks.indexOfFirst { it.uuid == data.uuid }
         upButton.disabled = index <= 0

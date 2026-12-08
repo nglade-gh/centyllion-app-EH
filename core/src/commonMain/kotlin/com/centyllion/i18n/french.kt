@@ -535,6 +535,9 @@ object French: Locale {
         "Active" -> "Actif"
         "Active ?" -> "Actif ?"
         "Probability" -> "Probabilité"
+        "Execution type" -> "Type d'exécution :"
+        "Mandatory execution" -> "Exécution obligatoire"
+        "Probabilistic execution" -> "Exécution probabiliste"
 
         // model gallery
         "Gallery" -> "Galerie"
@@ -706,12 +709,12 @@ object French: Locale {
             "Efface tous les agents de type id dans tout l'environnement, par exemple %0."
         "Activates the behaviour id, for instance %0." ->
             "Active le comportement id, par exemple %0."
-        "Activates the behaviour (B), the simulation modifier (M) or the execution block (E) id, for instance %0." ->
-            "Active le comportement (B), le modificateur de simulation (M) ou le bloc d'exécution (E) id, par exemple %0."
+        "Activates the behaviour (B), the simulation modifier (M), the execution block (E) or the field (F) id, for instance %0." ->
+            "Active le comportement (B), le modificateur de simulation (M), le bloc d'exécution (E) ou le champ (F) id, par exemple %0."
         "Inactivates the behaviour id, for instance %0." ->
             "Désactive le comportement id, par exemple %0."
-        "Inactivates the behaviour (B), the simulation modifier (M) or the execution block (E) id, for instance %0." ->
-            "Désactive le comportement (B), le modificateur de simulation (M) ou le bloc d'exécution (E) id, par exemple %0."
+        "Inactivates the behaviour (B), the simulation modifier (M), the execution block (E) or the field (F) id, for instance %0." ->
+            "Désactive le comportement (B), le modificateur de simulation (M), le bloc d'exécution (E) ou le champ (F) id, par exemple %0."
         "Activates the simulation modifier id, for instance %0." ->
             "Active le modificateur de simulation id, par exemple %0."
         "Inactivates the simulation modifier id, for instance %0." ->
@@ -724,6 +727,8 @@ object French: Locale {
             "Vaut 1 quand le modificateur de simulation id est actif, 0 quand il est inactif"
         "1 when the execution block id is active, 0 when it is inactive" ->
             "Vaut 1 quand le bloc d'exécution id est actif, 0 quand il est inactif"
+        "1 when the field id is active, 0 when it is frozen" ->
+            "Vaut 1 quand le champ id est actif, 0 quand il est figé"
         "1 when the simulation modifier id is active, 0 when it is inactive: usable in the condition and in the arguments, for instance %0." ->
             "Vaut 1 quand le modificateur de simulation id est actif, 0 quand il est inactif : utilisable dans la condition et dans les arguments, par exemple %0."
         "1 when the Toric ? switch of the edit bar is on, 0 when it is off" ->
@@ -738,10 +743,10 @@ object French: Locale {
             "Les tests dont le nom commence par Is (IsBehaviourActive, IsModifierActive, IsToricSelectionOn, IsVisible…) testent l'état de la simulation : ils s'écrivent dans la Condition du modificateur, jamais ici. Une formule d'actions qui en appelle un est refusée."
         "The tests whose name begins with Is (IsActive, IsToricSelectionOn, IsVisible…) test the state of the simulation: they are written in the Condition of the modifier, never here. An actions formula that calls one of them is refused." ->
             "Les tests dont le nom commence par Is (IsActive, IsToricSelectionOn, IsVisible…) testent l'état de la simulation : ils s'écrivent dans la Condition du modificateur, jamais ici. Une formule d'actions qui en appelle un est refusée."
-        "The type is written B for a behaviour, M for a simulation modifier and E for an execution block: IsActive(2, B), IsActive(0, M), IsActive(1, E). The old IsBehaviourActive(id) and IsModifierActive(id) are still accepted but obsolete." ->
-            "Le type s'écrit B pour un comportement, M pour un modificateur de simulation et E pour un bloc d'exécution : IsActive(2, B), IsActive(0, M), IsActive(1, E). Les anciens IsBehaviourActive(id) et IsModifierActive(id) restent acceptés mais sont obsolètes."
-        "The type of IsActive is written B for a behaviour, M for a simulation modifier and E for an execution block. Use(id) and Unuse(id) are the old spellings of Activate(id, M) and Inactivate(id, M): they are still accepted but obsolete." ->
-            "Le type de IsActive s'écrit B pour un comportement, M pour un modificateur de simulation et E pour un bloc d'exécution. Use(id) et Unuse(id) sont les anciennes écritures de Activate(id, M) et Inactivate(id, M) : elles restent acceptées mais sont obsolètes."
+        "The type is written B for a behaviour, M for a simulation modifier, E for an execution block and F for a field: IsActive(2, B), IsActive(0, M), IsActive(1, E), IsActive(0, F). The old IsBehaviourActive(id) and IsModifierActive(id) are still accepted but obsolete." ->
+            "Le type s'écrit B pour un comportement, M pour un modificateur de simulation, E pour un bloc d'exécution et F pour un champ : IsActive(2, B), IsActive(0, M), IsActive(1, E), IsActive(0, F). Les anciens IsBehaviourActive(id) et IsModifierActive(id) restent acceptés mais sont obsolètes."
+        "The type of IsActive is written B for a behaviour, M for a simulation modifier, E for an execution block and F for a field. Use(id) and Unuse(id) are the old spellings of Activate(id, M) and Inactivate(id, M): they are still accepted but obsolete." ->
+            "Le type de IsActive s'écrit B pour un comportement, M pour un modificateur de simulation, E pour un bloc d'exécution et F pour un champ. Use(id) et Unuse(id) sont les anciennes écritures de Activate(id, M) et Inactivate(id, M) : elles restent acceptées mais sont obsolètes."
         "Makes the agents of type id visible again in the simulation view, like the Show ? switch of the explorer, for instance %0." ->
             "Rend à nouveau visibles les agents de type id dans la vue de simulation, comme l'interrupteur Show ? de l'explorateur, par exemple %0."
         "Hides the agents of type id in the simulation view, without touching the simulation, for instance %0." ->

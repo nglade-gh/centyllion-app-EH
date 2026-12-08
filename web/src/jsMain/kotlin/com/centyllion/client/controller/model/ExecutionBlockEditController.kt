@@ -11,8 +11,9 @@ import kotlin.properties.Delegates.observable
 import bulma.Field as BField
 
 /**
- * Editor of an execution block (Model tab): name and identifier, activation, probability and
- * predicate, then the behaviours and the modifiers the block owns.
+ * Editor of an execution block (Model tab): name and identifier, activation, execution type
+ * (mandatory on every step, or probabilistic with a probability), predicate, then the
+ * behaviours and the modifiers the block owns.
  *
  * The block does not edit the reference lists of the model itself: it edits its own copy, and
  * [onUpdate] reports the change to the [ModelController], which reconciles the flat lists
@@ -57,10 +58,36 @@ class ExecutionBlockEditController(
         probabilityController.readOnly = new
         formulaController.readOnly = new
         enabledSwitch.disabled = new
+        executionTypeSelect.disabled = new
     }
 
     val nameController = EditableStringController(data.name, page.i18n("Name")) { _, new, _ ->
         this.data = this.data.copy(name = new)
+    }
+
+    /**
+     * Execution type of the block: mandatory (every step, probability 1, no draw) or
+     * probabilistic (a draw per step against the probability below).
+     *
+     * The values are stable identifiers, not the translated texts: the comparison must not
+     * depend on the language of the interface.
+     */
+    val executionTypeSelect = Select(
+        options = listOf(
+            Option(page.i18n("Mandatory execution"), MANDATORY_EXECUTION),
+            Option(page.i18n("Probabilistic execution"), PROBABILISTIC_EXECUTION)
+        ),
+        rounded = true,
+        selectedIndex = if (data.probability == 1.0) 0 else 1
+    ) { _, value: List<Option> ->
+        val probabilistic = value.firstOrNull()?.value == PROBABILISTIC_EXECUTION
+        this.data = this.data.copy(
+            probability = if (probabilistic) {
+                // a block that was mandatory starts from the usual probability; a block that
+                // already carries a value (0 says never) keeps it
+                if (this.data.probability >= 1.0) PROBABILISTIC_DEFAULT else this.data.probability
+            } else 1.0
+        )
     }
 
     val probabilityController = EditableStringController("${data.probability}", page.i18n("Probability")) { _, new, controller ->
@@ -95,6 +122,11 @@ class ExecutionBlockEditController(
         else validateModifierCondition(data.formula)?.let { "${page.i18n("Predicate")}: $it" } ?: ""
 
     // --- behaviours and modifiers of the block ---
+
+    /** Probability row: it only exists while the block is probabilistic. */
+    private val probabilityRow = HorizontalField(
+        Label(page.i18n("Probability")), probabilityController.container
+    )
 
     private val behavioursBody = Column()
     private val modifiersBody = Column()
@@ -206,7 +238,8 @@ class ExecutionBlockEditController(
             BField(Control(Label("ID = ${data.id}")))
         ),
         HorizontalField(Label(page.i18n("Active ?")), BField(enabledSwitch)),
-        HorizontalField(Label(page.i18n("Probability")), probabilityController.container),
+        HorizontalField(Label(page.i18n("Execution type")), BField(Control(executionTypeSelect))),
+        probabilityRow,
         HorizontalField(
             Label(page.i18n("Predicate")),
             BField(Control(helpButton(page.i18n("Predicate of a block"), listOf(predicateHelpSection(page))))),
@@ -226,12 +259,26 @@ class ExecutionBlockEditController(
         // the two lists are built before the editor is shown: the container is created empty
         rebuildLists()
         problemsLabel.root.style.display = "none"
+        // the editor is shown as built: the probability row must already follow the block
+        applyExecutionType()
+    }
+
+    /**
+     * Shows the execution type of the block: the probability row only exists in the
+     * probabilistic case. Execution is mandatory when the probability is 1 — the run loop then
+     * makes no draw at all.
+     */
+    private fun applyExecutionType() {
+        val mandatory = data.probability == 1.0
+        executionTypeSelect.selectedIndex = if (mandatory) 0 else 1
+        probabilityRow.root.style.display = if (mandatory) "none" else ""
     }
 
     override fun refresh() {
         nameController.refresh()
         probabilityController.refresh()
         formulaController.refresh()
+        applyExecutionType()
         val text = problems()
         problemsLabel.text = text
         problemsLabel.root.style.display = if (text.isEmpty()) "none" else ""

@@ -8,8 +8,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * Activation of the three kinds of model elements: behaviours (`B`), simulation modifiers (`M`)
- * and execution blocks (`E`).
+ * Activation of the four kinds of model elements: behaviours (`B`), simulation modifiers (`M`),
+ * execution blocks (`E`) and fields (`F`).
  *
  * `IsActive(id, type)` reads the run time state, `Activate(id, type)` and `Inactivate(id, type)`
  * change it. The old spellings (`IsBehaviourActive`, `IsModifierActive`, `Use`, `Unuse`) stay
@@ -56,6 +56,7 @@ class ActivationTargetsTest {
         assertTrue(message.contains("B (behaviour)"), message)
         assertTrue(message.contains("M (modifier)"), message)
         assertTrue(message.contains("E (execution block)"), message)
+        assertTrue(message.contains("F (field)"), message)
 
         assertTrue(validateModifierActions("Activate(1, B, 2)")!!.contains("optional type"))
         assertTrue(validateModifierActions("Use(0, 1)")!!.contains("expects 1 argument"))
@@ -63,7 +64,8 @@ class ActivationTargetsTest {
 
     @Test
     fun testTheThresholdOfIsActiveIsChecked() {
-        assertTrue(validateModifierCondition("IsActive(0, 3)")!!.contains("B (behaviour)"))
+        // 3 is the code of F (field) since fields are activation targets too: 4 is unknown
+        assertTrue(validateModifierCondition("IsActive(0, 4)")!!.contains("B (behaviour)"))
         assertTrue(validateModifierCondition("IsActive(0, true)")!!.contains("not a boolean"))
         assertTrue(validateModifierCondition("IsActive(0)")!!.contains("expects 2 arguments"))
         assertTrue(validateModifierCondition("IsActive(true, B)")!!.contains("integer id"))
@@ -156,6 +158,91 @@ class ActivationTargetsTest {
         assertTrue(evaluator.evaluate("IsActive(1, E)".parseExpression()).boolean)
         assertTrue(evaluator.evaluate("IsActive(99, E)".parseExpression()).boolean, "unknown block stays active by default")
         assertTrue(evaluator.evaluate("IsActive(1, B)".parseExpression()).boolean, "behaviour 1 is active")
+    }
+
+    // ---- fields ----
+
+    @Test
+    fun testAFieldIsAnActivationTarget() {
+        val actions = "Activate(0, F), Inactivate(1, F)".parseActionFormula()
+        assertEquals(ActivationTarget.Field, (actions[0] as Action.Activate).target)
+        assertEquals(ActivationTarget.Field, (actions[1] as Action.Inactivate).target)
+        assertEquals(3, ActivationTarget.Field.numericCode)
+        assertEquals("F", ActivationTarget.Field.code)
+    }
+
+    /** A grid where cell 0 holds an agent that feeds field 0. */
+    private fun fieldModel(modifierActions: String): GrainModel {
+        val grain = Grain(
+            id = 0, name = "a", color = "Lime", movementProbability = 0.0,
+            fieldProductions = mapOf(0 to 0.5f)
+        )
+        val modifier = SimulationModifier(
+            name = "switch", id = 0, formula = "step == 0", actions = modifierActions
+        )
+        return GrainModel(
+            name = "field activation",
+            grains = listOf(grain),
+            fields = listOf(Field(id = 0, name = "f", speed = 0.5f, halfLife = 0)),
+            modifiers = listOf(modifier)
+        )
+    }
+
+    @Test
+    fun testInactivatingAFieldFreezesIt() {
+        val simulator = Simulator(fieldModel("Inactivate(0, F)"), createSimulation("field", size = 10) { if (it == 0) 0 else -1 })
+        assertTrue(simulator.isFieldActive(0))
+
+        simulator.oneStep()
+        assertFalse(simulator.isFieldActive(0), "the modifier inactivated the field")
+        val frozen = simulator.fields[0]!!.copyOf()
+        assertTrue(frozen.max() > 0.1f, "the field was computed during the step that inactivated it")
+
+        simulator.oneStep()
+        assertTrue(frozen.contentEquals(simulator.fields[0]!!), "an inactive field no longer evolves")
+    }
+
+    @Test
+    fun testActivatingAFieldMakesItLiveAgain() {
+        // frozen at step 1, live again at step 2: the field must start evolving again
+        val model = fieldModel("Inactivate(0, F)").let { model ->
+            model.copy(modifiers = model.modifiers + SimulationModifier(
+                name = "resume", id = 1, formula = "step == 1", actions = "Activate(0, F)"
+            ))
+        }
+        val simulator = Simulator(model, createSimulation("field", size = 10) { if (it == 0) 0 else -1 })
+
+        simulator.oneStep()
+        assertFalse(simulator.isFieldActive(0))
+        val frozen = simulator.fields[0]!!.copyOf()
+
+        simulator.oneStep()
+        assertTrue(simulator.isFieldActive(0), "the second modifier brought the field back")
+        assertTrue(frozen.contentEquals(simulator.fields[0]!!), "the step that reactivated it did not compute it")
+
+        simulator.oneStep()
+        assertTrue(!frozen.contentEquals(simulator.fields[0]!!), "an active field keeps evolving")
+    }
+
+    @Test
+    fun testRewindMakesEveryFieldLiveAgain() {
+        val simulator = Simulator(fieldModel("Inactivate(0, F)"), createSimulation("field", size = 10) { if (it == 0) 0 else -1 })
+        simulator.oneStep()
+        assertFalse(simulator.isFieldActive(0))
+
+        simulator.reset()
+        assertTrue(simulator.isFieldActive(0), "a rewind restores the field activation")
+    }
+
+    @Test
+    fun testIsActiveReadsTheField() {
+        val simulator = Simulator(fieldModel("Inactivate(0, F)"), createSimulation("field", size = 10) { if (it == 0) 0 else -1 })
+        val evaluator = createEvaluator(simulator).also { it.stateTestsAllowed = true }
+
+        assertTrue(evaluator.evaluate("IsActive(0, F)".parseExpression()).boolean, "the field starts active")
+        simulator.oneStep()
+        assertFalse(evaluator.evaluate("IsActive(0, F)".parseExpression()).boolean, "the field is now inactive")
+        assertTrue(evaluator.evaluate("IsActive(9, F)".parseExpression()).boolean, "an unknown field counts as active")
     }
 
     // ---- identifiers of the blocks ----
