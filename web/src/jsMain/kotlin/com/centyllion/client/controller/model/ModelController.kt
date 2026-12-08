@@ -22,6 +22,10 @@ import org.w3c.dom.HTMLElement
 import org.w3c.dom.events.Event
 import kotlin.properties.Delegates.observable
 
+/** Values of the operation list of the transfer dialog: stable identifiers, never translated. */
+private const val MOVE_OPERATION = "move"
+private const val COPY_OPERATION = "copy"
+
 /** True when [element] (by uuid) is part of this model. */
 private fun GrainModel.holds(element: ModelElement): Boolean = when (element) {
     // the modifiers were forgotten here: any edit closed their editor
@@ -208,7 +212,7 @@ class ModelController(
             page.modalDialog(
                 page.i18n("Move or copy"),
                 listOf(p(page.i18n("This model has a single execution block: add another one to move or copy an element."))),
-                Button(page.i18n("Close"), color = ElementColor.Primary) { }
+                Button(page.i18n("Cancel"), color = ElementColor.Primary) { }
             )
             return
         }
@@ -231,21 +235,39 @@ class ModelController(
             else -> data.model
         }
 
-        val buttons = others.flatMap { block ->
-            listOf(
-                Button("→ ${blockLabel(block)}", color = ElementColor.Warning, size = Size.Small) {
-                    data = data.copy(model = inBlock(block))
-                },
-                Button("+ ${blockLabel(block)}", color = ElementColor.Primary, size = Size.Small) {
-                    data = data.copy(model = copiedIn(block))
-                }
-            )
-        } + Button(page.i18n("Close"), size = Size.Small) { }
+        // one choice of operation, one choice of destination, one button: the number of blocks
+        // no longer decides how many buttons the dialog carries
+        var move = true
+        var destination = others.first()
+
+        val modeSelect = Select(
+            options = listOf(Option(page.i18n("Move"), MOVE_OPERATION), Option(page.i18n("Copy"), COPY_OPERATION)),
+            rounded = true,
+            selectedIndex = 0
+        ) { _, value: List<Option> ->
+            move = value.firstOrNull()?.value != COPY_OPERATION
+        }.apply { root.style.marginRight = "0.5rem" }
+
+        val blockSelect = Select(
+            options = others.map { Option(blockLabel(it), it.uuid.toString()) },
+            rounded = true,
+            selectedIndex = 0
+        ) { _, value: List<Option> ->
+            destination = others.firstOrNull { it.uuid.toString() == value.firstOrNull()?.value } ?: destination
+        }.apply { root.style.marginRight = "0.5rem" }
+
+        // the dialog closes itself only for the buttons it owns: the body button closes it too
+        lateinit var dialog: ModalCard
+        val doIt = Button(page.i18n("Do it !"), color = ElementColor.Primary) {
+            data = data.copy(model = if (move) inBlock(destination) else copiedIn(destination))
+            dialog.active = false
+        }
 
         val body = listOf<BulmaElement>(
-            p(page.i18n("Move %0 (same identifier) to a block, or copy it there (new identifier, name numbered like %1). The buttons are named after the destination block.", name, "${copyBaseName(name)}_1"))
+            p(page.i18n("Move %0 (same identifier) to a block, or copy it there (new identifier, name numbered like %1).", name, "${copyBaseName(name)}_1")),
+            Level(left = listOf(modeSelect, blockSelect), right = listOf(doIt), mobile = true)
         )
-        page.modalDialog(page.i18n("Move or copy"), body, *buttons.toTypedArray())
+        dialog = page.modalDialog(page.i18n("Move or copy"), body, Button(page.i18n("Cancel"), size = Size.Small) { })
     }
 
     /**
@@ -552,6 +574,26 @@ class ModelController(
                 controller.onSelect = { element -> selected = element }
                 controller.onTransferBehaviour = { behaviour -> transferDialog(behaviour, controller.data) }
                 controller.onTransferModifier = { modifier -> transferDialog(modifier, controller.data) }
+                controller.onRemoveBehaviour = { behaviour ->
+                    // leaving the block, the behaviour leaves the model: withBlocks reconciles
+                    // the flat list, exactly like the × of the block editor
+                    val block = controller.data
+                    data = data.copy(
+                        model = data.model.updateBlock(
+                            block, block.copy(behaviours = block.behaviours.filter { it.uuid != behaviour.uuid })
+                        )
+                    )
+                    if ((selected as? Behaviour)?.uuid == behaviour.uuid) selected = null
+                }
+                controller.onRemoveModifier = { modifier ->
+                    val block = controller.data
+                    data = data.copy(
+                        model = data.model.updateBlock(
+                            block, block.copy(modifiers = block.modifiers.filter { it.uuid != modifier.uuid })
+                        )
+                    )
+                    if ((selected as? SimulationModifier)?.uuid == modifier.uuid) selected = null
+                }
                 controller.onToggleBehaviourEnabled = { behaviour, enabled ->
                     // the switch changes the activation flag, in the block and in the model
                     val current = data.model.behaviours.firstOrNull { it.uuid == behaviour.uuid }

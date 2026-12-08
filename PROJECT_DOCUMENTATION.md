@@ -466,7 +466,7 @@ une fois par pas, hors de toute case, après les comportements.
 |---|---|
 | Boucle de course | `Pause()`, `Pause(t)`, `RunOneStep()`, `RunNStep(N)`, `Rewind()`, `Restart()` |
 | Captures | `Capture()` |
-| Population / activation | `Add(id, N)`, `AddRect(id, N, x1, y1, x2, y2[, fill])`, `AddCircle(id, N, x, y, radius[, fill])`, `DrawLine(id, x1, y1, x2, y2)`, `EraseRect(x1, y1, x2, y2[, fill])`, `EraseRect(id, x1, y1, x2, y2[, fill])`, `EraseCircle(x, y, radius[, fill])`, `EraseCircle(id, x, y, radius[, fill])`, `Erase(id)`, `Activate(id[, B|M|E|F])`, `Inactivate(id[, B|M|E|F])` |
+| Population / activation | `Add(id, N)`, `AddRect(id, N, x1, y1, x2, y2[, fill])`, `AddCircle(id, N, x, y, radius[, fill])`, `DrawLine(id, x1, y1, x2, y2)`, `EraseRect(x1, y1, x2, y2[, fill])`, `EraseRect(id, x1, y1, x2, y2[, fill])`, `EraseCircle(x, y, radius[, fill])`, `EraseCircle(id, x, y, radius[, fill])`, `Erase(id)`, `Set(B|M|E|F, id, ON|OFF)` |
 | Commandes de grille | `Show(id)`, `Hide(id)`, `Select(x1, y1, x2, y2)`, `Cut()`, `Copy()`, `EraseSelection()`, `Paste(x, y, overwrite)`, `FlushSelection()`, `Unselect()`, `PasteAndFlush(x, y, overwrite)`, `Rotate(N)`, `FlipX()`, `FlipY()`, `AllowToricSelection(enabled)`, `AllowOverwriting(enabled)` |
 | Tests d'état (condition seulement) | `IsActive(id, B|M|E|F)`, `IsToricSelectionOn()`, `IsOverwritingOn()`, `IsVisible(id)` |
 

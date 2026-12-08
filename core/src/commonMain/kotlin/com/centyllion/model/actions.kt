@@ -176,18 +176,18 @@ sealed class Action {
     data class EraseAll(val grain: Expression) : Action()
 
     /**
-     * Activates a behaviour, a simulation modifier, an execution block or a field by its
-     * identifier (no effect when already active). Activating a field makes it live again: it
-     * resumes its production, diffusion and decay from the values it froze at.
+     * Turns a behaviour, a simulation modifier, an execution block or a field on or off:
+     * `Set(B, 2, ON)`, `Set(F, 0, OFF)`. The type comes first, then the identifier, then the
+     * switch — one action instead of a pair.
+     *
+     * Switching a field off freezes it: it is no longer updated and keeps its values.
+     * Switching it on makes it live again from those values.
      */
-    data class Activate(val targetId: Expression, val target: ActivationTarget = ActivationTarget.Behaviour) : Action()
-
-    /**
-     * Inactivates a behaviour, a simulation modifier, an execution block or a field by its
-     * identifier (no effect when already inactive). An inactive field is frozen: its values
-     * stay those of the step where it was inactivated.
-     */
-    data class Inactivate(val targetId: Expression, val target: ActivationTarget = ActivationTarget.Behaviour) : Action()
+    data class SetActivation(
+        val target: ActivationTarget,
+        val targetId: Expression,
+        val on: Boolean
+    ) : Action()
 
     /** Draws a line of agents of type `grain` from (x1, y1) to (x2, y2). */
     data class DrawLine(
@@ -209,7 +209,7 @@ fun isMetaAction(action: Action): Boolean = when (action) {
     Action.Capture,
     is Action.AddMany, is Action.AddRect, is Action.AddCircle,
     is Action.EraseRectAll, is Action.EraseCircleAll, is Action.EraseRect, is Action.EraseCircle,
-    is Action.EraseAll, is Action.Activate, is Action.Inactivate,
+    is Action.EraseAll, is Action.SetActivation,
     is Action.DrawLine, is Action.Grid -> true
     else -> false
 }
@@ -254,6 +254,7 @@ private val actionArities = mapOf(
     "EraseRect" to intArrayOf(4, 5),
     "EraseCircle" to intArrayOf(3, 4),
     "Erase" to intArrayOf(1),
+    "Set" to intArrayOf(3),
     "Activate" to intArrayOf(1, 2),
     "Inactivate" to intArrayOf(1, 2),
     "Use" to intArrayOf(1),
@@ -269,8 +270,8 @@ private val shapeActions: Set<String> = setOf("AddRect", "AddCircle", "EraseRect
 
 private const val availableActions =
     "Add, Remove, Move, SetField, AddField, ClearField, Pause, RunOneStep, RunNStep, Rewind, Restart, Capture, " +
-        "AddRect, AddCircle, EraseRect, EraseCircle, Erase, Activate(id[, B|M|E|F]), Inactivate(id[, B|M|E|F]), DrawLine " +
-        "(obsolete names still accepted: pause, AddDisc, EraseDisc, Use, Unuse)"
+        "AddRect, AddCircle, EraseRect, EraseCircle, Erase, Set(B|M|E|F, id, ON|OFF), DrawLine " +
+        "(obsolete names still accepted: pause, AddDisc, EraseDisc, Activate, Inactivate, Use, Unuse)"
 
 /** Grid commands of the meta-actions: they are parsed by [parseGridCommandCall]. */
 private const val availableGridCommands =
@@ -327,6 +328,39 @@ fun String.parseActionFormula(allowMeta: Boolean = true): List<Action> {
                 "Unknown action '$name' (available: $availableActions; grid commands: $availableGridCommands)"
             )
         var argTexts = if (argsText.isEmpty()) emptyList() else splitTopLevelArguments(argsText)
+        // Set(B|M|E|F, id, ON|OFF): the type and the switch are codes, not expressions; only the
+        // identifier is evaluated. The order is type, id, switch — the target first, so the
+        // formula reads like a sentence and no argument has to be guessed.
+        if (name == "Set") {
+            if (argTexts.size != 3) throw IllegalArgumentException(
+                "Set expects 3 arguments — a type (B, M, E or F), an identifier and ON or OFF — got ${argTexts.size}"
+            )
+            val code = argTexts[0].trim()
+            val target = ActivationTarget.fromCode(code) ?: throw IllegalArgumentException(
+                "Set expects a type among B (behaviour), M (modifier), E (execution block), F (field), got '$code'"
+            )
+            val switch = argTexts[2].trim()
+            if (!switch.equals("ON", true) && !switch.equals("OFF", true)) throw IllegalArgumentException(
+                "Set expects ON or OFF as its third argument, got '$switch'"
+            )
+            val idExpression = try {
+                argTexts[1].parseExpression()
+            } catch (e: Exception) {
+                throw IllegalArgumentException("Invalid argument '${argTexts[1]}' in Set: ${e.message}")
+            }
+            if (idExpression.inferType() != ExprType.Number) {
+                throw IllegalArgumentException("Argument '${argTexts[1]}' of Set must be a number")
+            }
+            idExpression.stateTestName()?.let {
+                throw IllegalArgumentException(misplacedStateTest(it, "an action formula"))
+            }
+            if (!allowMeta) {
+                throw IllegalArgumentException(
+                    "Set is a meta-action: it belongs to a simulation modifier, not to a behaviour"
+                )
+            }
+            return@map Action.SetActivation(target, idExpression, switch.equals("ON", true))
+        }
         // The shapes take an optional trailing fill flag. It is a literal true/false, like the
         // boolean of Paste(x, y, overwrite), never an expression: a model that omits it keeps
         // the solid shape, so every formula written before the flag existed means the same.
@@ -426,11 +460,11 @@ fun String.parseActionFormula(allowMeta: Boolean = true): List<Action> {
             "EraseCircle" -> if (args.size == 3) Action.EraseCircleAll(args[0], args[1], args[2], fill)
             else Action.EraseCircle(args[0], args[1], args[2], args[3], fill)
             "Erase" -> Action.EraseAll(args[0])
-            "Activate" -> Action.Activate(args[0], activationTarget ?: ActivationTarget.Behaviour)
-            "Inactivate" -> Action.Inactivate(args[0], activationTarget ?: ActivationTarget.Behaviour)
+            "Activate" -> Action.SetActivation(activationTarget ?: ActivationTarget.Behaviour, args[0], true)
+            "Inactivate" -> Action.SetActivation(activationTarget ?: ActivationTarget.Behaviour, args[0], false)
             "DrawLine" -> Action.DrawLine(args[0], args[1], args[2], args[3], args[4])
-            "Use" -> Action.Activate(args[0], ActivationTarget.Modifier)
-            else -> Action.Inactivate(args[0], ActivationTarget.Modifier)
+            "Use" -> Action.SetActivation(ActivationTarget.Modifier, args[0], true)
+            else -> Action.SetActivation(ActivationTarget.Modifier, args[0], false)
         }
         if (!allowMeta && isMetaAction(parsed)) {
             throw IllegalArgumentException(

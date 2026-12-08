@@ -896,21 +896,21 @@ Comportement "Reproduction" : 0 → 0, voisin (1) : 1 → 1, formule : count(0) 
     <li><code>IsVisible(id)</code> — 1 quand les agents de type <code>id</code> sont visibles dans la vue, 0 quand ils sont masqués (par <code>Hide(id)</code> ou par l'interrupteur de l'explorateur).</li>
   </ul>
   <pre><code>Condition : IsActive(0, B) &amp;&amp; IsVisible(0)
-Actions   : Inactivate(1, E), AllowOverwriting(true)</code></pre>
+Actions   : Set(E, 1, OFF), AllowOverwriting(true)</code></pre>
   <p>Le type s'écrit <code>B</code> pour un comportement, <code>M</code> pour un modificateur, <code>E</code> pour un bloc d'exécution et <code>F</code> pour un champ. Les anciens <code>IsBehaviourActive(id)</code> et <code>IsModifierActive(id)</code> restent acceptés pour les modèles déjà enregistrés, mais ils sont <b>obsolètes</b> : écrivez <code>IsActive(id, B)</code> et <code>IsActive(id, M)</code>.</p>
   <p>La négation s'écrit avec l'opérateur <code>!</code> : <code>!IsActive(0, B)</code>. Il n'existe pas de test « inactif » séparé. Une formule d'actions qui contient un test (<code>IsActive(0, B)</code>, <code>IsVisible(0)</code>…) est refusée, et la condition d'un comportement aussi : ces tests décrivent la simulation entière et la vue, pas la cellule d'un comportement.</p>
 
   <h3>7.2.1 Activer et désactiver un comportement, un modificateur, un bloc ou un champ</h3>
-  <p>Deux méta-actions changent l'état d'activation à l'exécution, sans modifier le modèle enregistré : <code>Activate(id, B|M|E|F)</code> active et <code>Inactivate(id, B|M|E|F)</code> désactive. Le type suit la même convention que <code>IsActive</code> : <code>B</code> comportement, <code>M</code> modificateur, <code>E</code> bloc d'exécution, <code>F</code> champ.</p>
-  <p>Un champ inactif est <b>figé</b> : il n'est plus mis à jour — ni production, ni diffusion, ni décroissance — et garde les valeurs qu'il avait au pas où il a été inactivé. <code>Activate(id, F)</code> le remet en marche à partir de ces valeurs. Le changement prend effet au pas suivant, comme pour les comportements et les blocs, puisque les modificateurs s'exécutent après le calcul du pas.</p>
+  <p>Une seule méta-action change l'état d'activation à l'exécution, sans modifier le modèle enregistré : <code>Set(TYPE, id, ON|OFF)</code>. Le type vient en premier, l'identifiant ensuite, l'interrupteur en dernier — la formule se lit comme une phrase, et aucun argument n'est à deviner. Le type suit la convention de <code>IsActive</code> : <code>B</code> comportement, <code>M</code> modificateur, <code>E</code> bloc d'exécution, <code>F</code> champ.</p>
+  <p>Un champ éteint est <b>figé</b> : il n'est plus mis à jour — ni production, ni diffusion, ni décroissance — et garde les valeurs qu'il avait au pas où il a été éteint. <code>Set(F, id, ON)</code> le remet en marche à partir de ces valeurs. Le changement prend effet au pas suivant, comme pour les comportements et les blocs, puisque les modificateurs s'exécutent après le calcul du pas.</p>
   <pre><code>Condition : step == 10
-Actions   : Inactivate(1, E)
+Actions   : Set(E, 1, OFF)
 # au pas 10, le bloc 1 cesse de s'exécuter ; il reste affiché, mais inactif
 
 Condition : step == 20
-Actions   : Activate(1, E), Activate(2, B)
+Actions   : Set(E, 1, ON), Set(B, 2, ON)
 # au pas 20, le bloc 1 et le comportement 2 reprennent</code></pre>
-  <p>Le type est <b>facultatif</b> pour compatibilité : <code>Activate(2)</code> et <code>Inactivate(2)</code> ciblent un comportement, comme avant. Les anciennes <code>Use(id)</code> et <code>Unuse(id)</code> ciblent un modificateur ; elles restent acceptées, mais sont <b>obsolètes</b> : écrivez <code>Activate(id, M)</code> et <code>Inactivate(id, M)</code>.</p>
+  <p>Les anciennes écritures restent acceptées pour les modèles déjà enregistrés, mais sont <b>obsolètes</b> : <code>Activate(id[, B|M|E|F])</code> vaut <code>Set(TYPE, id, ON)</code>, <code>Inactivate(id[, B|M|E|F])</code> vaut <code>Set(TYPE, id, OFF)</code>, et <code>Use(id)</code> / <code>Unuse(id)</code> ciblent un modificateur (<code>M</code>). Écrivez la forme <code>Set</code>.</p>
 
 
   <h3>7.3 Les formes : rectangle et cercle, le drapeau <code>fill</code></h3>

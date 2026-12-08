@@ -623,6 +623,9 @@ object French: Locale {
         "The gallery of this browser could not be copied to %0: it stays in the browser." ->
             "La galerie de ce navigateur n'a pas pu être copiée dans %0 : elle reste dans le navigateur."
         "Copy" -> "Copier"
+        "Move" -> "Déplacer"
+        "Do it !" -> "Exécuter !"
+        "Remove from the model" -> "Retirer du modèle"
         "Cut" -> "Couper"
         "Paste" -> "Coller"
         "Deselect" -> "Désélectionner"
@@ -709,12 +712,10 @@ object French: Locale {
             "Efface tous les agents de type id dans tout l'environnement, par exemple %0."
         "Activates the behaviour id, for instance %0." ->
             "Active le comportement id, par exemple %0."
-        "Activates the behaviour (B), the simulation modifier (M), the execution block (E) or the field (F) id, for instance %0." ->
-            "Active le comportement (B), le modificateur de simulation (M), le bloc d'exécution (E) ou le champ (F) id, par exemple %0."
+        "Turns the behaviour (B), the simulation modifier (M), the execution block (E) or the field (F) id on (ON) or off (OFF), for instance %0." ->
+            "Active (ON) ou désactive (OFF) le comportement (B), le modificateur de simulation (M), le bloc d'exécution (E) ou le champ (F) id, par exemple %0."
         "Inactivates the behaviour id, for instance %0." ->
             "Désactive le comportement id, par exemple %0."
-        "Inactivates the behaviour (B), the simulation modifier (M), the execution block (E) or the field (F) id, for instance %0." ->
-            "Désactive le comportement (B), le modificateur de simulation (M), le bloc d'exécution (E) ou le champ (F) id, par exemple %0."
         "Activates the simulation modifier id, for instance %0." ->
             "Active le modificateur de simulation id, par exemple %0."
         "Inactivates the simulation modifier id, for instance %0." ->

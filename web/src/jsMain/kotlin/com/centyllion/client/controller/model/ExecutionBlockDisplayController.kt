@@ -47,6 +47,8 @@ class ExecutionBlockDisplayController(
     var onToggleModifierEnabled: (SimulationModifier, Boolean) -> Unit = { _, _ -> }
     var onTransferBehaviour: (Behaviour) -> Unit = { }
     var onTransferModifier: (SimulationModifier) -> Unit = { }
+    var onRemoveBehaviour: (Behaviour) -> Unit = { }
+    var onRemoveModifier: (SimulationModifier) -> Unit = { }
     var onSelect: (ModelElement) -> Unit = { }
 
     override var data: ExecutionBlock by observable(block) { _, old, new ->
@@ -143,18 +145,22 @@ class ExecutionBlockDisplayController(
     var behaviourRows: List<Pair<Behaviour, HTMLElement>> = emptyList()
         private set
 
-    private fun groupHeader(title: String, add: Button) = Level(
+    private fun groupHeader(title: String, add: Button, spaced: Boolean = false) = Level(
         left = listOf(Label(title).apply {
             root.classList.add("is-size-7", "has-text-weight-semibold")
         }),
         right = listOf(add),
         mobile = true
-    )
+    ).apply {
+        // the two lists are separated: without a gap the « Modifiers » header reads as a row
+        // of the behaviours above it
+        if (spaced) root.style.marginTop = "0.85rem"
+    }
 
     private fun itemRow(
         visual: BulmaElement, text: String, element: ModelElement,
         enabled: Boolean, attribute: String, id: Int,
-        toggle: (Boolean) -> Unit, transfer: () -> Unit
+        toggle: (Boolean) -> Unit, transfer: () -> Unit, remove: () -> Unit
     ): Div {
         // same switch as the top-level rows: it keeps the run time activation readable and
         // keeps the data attribute the simulation loop looks for (data-behaviour-id…)
@@ -174,10 +180,18 @@ class ExecutionBlockDisplayController(
             root.addEventListener("click", { event: Event -> event.stopPropagation() })
         }
 
+        // the × removes the element from the model itself, as in the editor of the block
+        val removeButton = iconButton(Icon("times", Size.Small), ElementColor.Danger, true, size = Size.Small) {
+            remove()
+        }.apply {
+            root.title = page.i18n("Remove from the model")
+            root.addEventListener("click", { event: Event -> event.stopPropagation() })
+        }
+
         val row = Div(
             Level(
                 left = listOf(enabledSwitch, visual, span(" $text")),
-                right = listOf(transferButton),
+                right = listOf(transferButton, removeButton),
                 mobile = true
             )
         )
@@ -205,19 +219,21 @@ class ExecutionBlockDisplayController(
                 reactionView(page, context, behaviour), "${behaviour.name} (${behaviour.id})", behaviour,
                 behaviour.enabled, "data-behaviour-id", behaviour.id,
                 toggle = { enabled -> onToggleBehaviourEnabled(behaviour, enabled) },
-                transfer = { onTransferBehaviour(behaviour) }
+                transfer = { onTransferBehaviour(behaviour) },
+                remove = { onRemoveBehaviour(behaviour) }
             )
             itemRows[behaviour.uuid.toString()] = row.root
             rows.add(row)
             behaviour to row.root
         }
-        rows.add(groupHeader(page.i18n("Modifiers"), addModifierButton))
+        rows.add(groupHeader(page.i18n("Modifiers"), addModifierButton, spaced = true))
         data.modifiers.forEach { modifier ->
             val row = itemRow(
                 Icon("sliders-h", Size.Small), "${modifier.name} (${modifier.id})", modifier,
                 modifier.enabled, "data-modifier-id", modifier.id,
                 toggle = { enabled -> onToggleModifierEnabled(modifier, enabled) },
-                transfer = { onTransferModifier(modifier) }
+                transfer = { onTransferModifier(modifier) },
+                remove = { onRemoveModifier(modifier) }
             )
             itemRows[modifier.uuid.toString()] = row.root
             rows.add(row)
@@ -246,17 +262,11 @@ class ExecutionBlockDisplayController(
 
     private val header = Level(
         left = listOf(enabledToggle, titleLabel),
-        right = listOf(upButton, downButton, chevronButton),
+        right = listOf(upButton, downButton, chevronButton, deleteButton),
         mobile = true
     )
 
-    private val executionHeader = Level(
-        left = emptyList(),
-        right = listOf(deleteButton),
-        mobile = true
-    )
-
-    override val container = Column(Box(header, executionHeader, content))
+    override val container = Column(Box(header, content))
 
     init {
         // the row is displayed before any observer fires: build it from the block right away

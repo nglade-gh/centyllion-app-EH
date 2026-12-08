@@ -139,8 +139,7 @@ class ModifierEditController(
                 helpLine("EraseRect(x1, y1, x2, y2[, fill])\nEraseRect(id, x1, y1, x2, y2[, fill])", "Erases every agent of the rectangle, or only the agents of type id; fill false erases the border only, for instance %0.", "EraseRect(0, 0, 9, 9) / EraseRect(1, 0, 0, 9, 9, false)"),
                 helpLine("EraseCircle(x, y, radius[, fill])\nEraseCircle(id, x, y, radius[, fill])", "Erases every agent of the disc, or only the agents of type id; fill false erases the ring only, for instance %0.", "EraseCircle(50, 50, 5) / EraseCircle(1, 50, 50, 5, false)"),
                 helpLine("Erase(id)", "Erases every agent of type id in the whole environment, for instance %0.", "Erase(1)"),
-                helpLine("Activate(id, B|M|E|F)", "Activates the behaviour (B), the simulation modifier (M), the execution block (E) or the field (F) id, for instance %0.", "Activate(2, B)"),
-                helpLine("Inactivate(id, B|M|E|F)", "Inactivates the behaviour (B), the simulation modifier (M), the execution block (E) or the field (F) id, for instance %0.", "Inactivate(0, M)"),
+                helpLine("Set(B|M|E|F, id, ON|OFF)", "Turns the behaviour (B), the simulation modifier (M), the execution block (E) or the field (F) id on (ON) or off (OFF), for instance %0.", "Set(E, 1, OFF)"),
             ),
             fullWidth = true, striped = true
         ),

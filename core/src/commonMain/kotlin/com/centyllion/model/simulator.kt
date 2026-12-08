@@ -440,7 +440,7 @@ class Simulator(
         Action.Capture,
         is Action.AddMany, is Action.AddRect, is Action.AddCircle,
         is Action.EraseRectAll, is Action.EraseCircleAll, is Action.EraseRect, is Action.EraseCircle,
-        is Action.EraseAll, is Action.Activate, is Action.Inactivate -> true
+        is Action.EraseAll, is Action.SetActivation -> true
         else -> false
     }
 
@@ -1331,8 +1331,9 @@ class Simulator(
                 "DrawLine",
                 listOf(int(action.grain), int(action.x1), int(action.y1), int(action.x2), int(action.y2))
             )
-            is Action.Activate -> metaActionCall("Activate", listOf(int(action.targetId), action.target.code))
-            is Action.Inactivate -> metaActionCall("Inactivate", listOf(int(action.targetId), action.target.code))
+            is Action.SetActivation -> metaActionCall(
+                "Set", listOf(action.target.code, int(action.targetId), if (action.on) "ON" else "OFF")
+            )
             // the call keeps its arguments as written (they are literals and numbers)
             is Action.Grid -> action.call.toString()
             else -> ""
@@ -1486,12 +1487,8 @@ class Simulator(
                         for (slot in agents.indices) if (agents[slot] == id) { agents[slot] = -1; ages[slot] = -1 }
                     }
 
-                    is Action.Activate -> setActivation(
-                        action.targetId.evalInt(evaluator), action.target, true
-                    )
-
-                    is Action.Inactivate -> setActivation(
-                        action.targetId.evalInt(evaluator), action.target, false
+                    is Action.SetActivation -> setActivation(
+                        action.targetId.evalInt(evaluator), action.target, action.on
                     )
 
                     is Action.Grid -> {
@@ -1794,12 +1791,8 @@ class Simulator(
                         }
                     }
 
-                    is Action.Activate -> if (action.target == ActivationTarget.Behaviour) setActivation(
-                        action.targetId.evalInt(evaluator), ActivationTarget.Behaviour, true
-                    )
-
-                    is Action.Inactivate -> if (action.target == ActivationTarget.Behaviour) setActivation(
-                        action.targetId.evalInt(evaluator), ActivationTarget.Behaviour, false
+                    is Action.SetActivation -> if (action.target == ActivationTarget.Behaviour) setActivation(
+                        action.targetId.evalInt(evaluator), ActivationTarget.Behaviour, action.on
                     )
 
                     is Action.DrawLine, is Action.Grid, Action.Capture -> {

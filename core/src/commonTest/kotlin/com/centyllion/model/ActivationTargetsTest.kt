@@ -20,34 +20,55 @@ class ActivationTargetsTest {
     // ---- parsing ----
 
     @Test
-    fun testActivationActionsCarryTheirTarget() {
-        val actions = "Activate(2, B), Inactivate(0, M), Activate(1, E)".parseActionFormula()
-        assertEquals(3, actions.size)
+    fun testSetCarriesItsTargetAndItsSwitch() {
+        val actions = "Set(B, 2, ON), Set(M, 0, OFF), Set(E, 1, ON), Set(F, 3, OFF)".parseActionFormula()
+        assertEquals(4, actions.size)
 
-        val behaviour = actions[0] as Action.Activate
+        val behaviour = actions[0] as Action.SetActivation
         assertEquals(2, behaviour.targetId.constantNumberOrNull()?.toInt())
         assertEquals(ActivationTarget.Behaviour, behaviour.target)
+        assertTrue(behaviour.on)
 
-        val modifier = actions[1] as Action.Inactivate
+        val modifier = actions[1] as Action.SetActivation
         assertEquals(0, modifier.targetId.constantNumberOrNull()?.toInt())
         assertEquals(ActivationTarget.Modifier, modifier.target)
+        assertFalse(modifier.on)
 
-        val block = actions[2] as Action.Activate
-        assertEquals(1, block.targetId.constantNumberOrNull()?.toInt())
+        val block = actions[2] as Action.SetActivation
         assertEquals(ActivationTarget.Block, block.target)
+        assertTrue(block.on)
+
+        val field = actions[3] as Action.SetActivation
+        assertEquals(ActivationTarget.Field, field.target)
+        assertFalse(field.on)
+    }
+
+    @Test
+    fun testSetChecksItsThreeArguments() {
+        assertTrue(validateModifierActions("Set(B, 1)")!!.contains("Set expects 3 arguments"))
+        assertTrue(validateModifierActions("Set(X, 1, ON)")!!.contains("B (behaviour)"))
+        assertTrue(validateModifierActions("Set(B, 1, YES)")!!.contains("ON or OFF"))
+        assertTrue(validateModifierActions("Set(B, true, ON)")!!.contains("must be a number"))
+        // the switch is read whatever its case
+        assertEquals(true, ("Set(B, 1, on)".parseActionFormula().single() as Action.SetActivation).on)
+        // a meta-action stays out of a behaviour
+        assertTrue(validateActionFormula("Set(B, 1, ON)")!!.contains("meta-action"))
     }
 
     @Test
     fun testTheOldSpellingsStillTargetTheSameElement() {
         // Activate(id) without a type was, and remains, a behaviour
-        val activate = "Activate(2)".parseActionFormula().single() as Action.Activate
+        val activate = "Activate(2)".parseActionFormula().single() as Action.SetActivation
         assertEquals(ActivationTarget.Behaviour, activate.target)
+        assertTrue(activate.on)
 
-        val use = "Use(0)".parseActionFormula().single() as Action.Activate
+        val use = "Use(0)".parseActionFormula().single() as Action.SetActivation
         assertEquals(ActivationTarget.Modifier, use.target)
+        assertTrue(use.on)
 
-        val unuse = "Unuse(1)".parseActionFormula().single() as Action.Inactivate
+        val unuse = "Unuse(1)".parseActionFormula().single() as Action.SetActivation
         assertEquals(ActivationTarget.Modifier, unuse.target)
+        assertFalse(unuse.on)
     }
 
     @Test
@@ -165,8 +186,10 @@ class ActivationTargetsTest {
     @Test
     fun testAFieldIsAnActivationTarget() {
         val actions = "Activate(0, F), Inactivate(1, F)".parseActionFormula()
-        assertEquals(ActivationTarget.Field, (actions[0] as Action.Activate).target)
-        assertEquals(ActivationTarget.Field, (actions[1] as Action.Inactivate).target)
+        assertEquals(ActivationTarget.Field, (actions[0] as Action.SetActivation).target)
+        assertTrue((actions[0] as Action.SetActivation).on)
+        assertEquals(ActivationTarget.Field, (actions[1] as Action.SetActivation).target)
+        assertFalse((actions[1] as Action.SetActivation).on)
         assertEquals(3, ActivationTarget.Field.numericCode)
         assertEquals("F", ActivationTarget.Field.code)
     }
