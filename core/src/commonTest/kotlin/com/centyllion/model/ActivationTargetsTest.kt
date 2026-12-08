@@ -21,7 +21,7 @@ class ActivationTargetsTest {
 
     @Test
     fun testSetCarriesItsTargetAndItsSwitch() {
-        val actions = "Set(B, 2, ON), Set(M, 0, OFF), Set(E, 1, ON), Set(F, 3, OFF)".parseActionFormula()
+        val actions = "Set(B, 2, ON); Set(M, 0, OFF); Set(E, 1, ON); Set(F, 3, OFF)".parseActionFormula()
         assertEquals(4, actions.size)
 
         val behaviour = actions[0] as Action.SetActivation
@@ -194,7 +194,7 @@ class ActivationTargetsTest {
 
     @Test
     fun testAFieldIsAnActivationTarget() {
-        val actions = "Activate(0, F), Inactivate(1, F)".parseActionFormula()
+        val actions = "Activate(0, F); Inactivate(1, F)".parseActionFormula()
         assertEquals(ActivationTarget.Field, (actions[0] as Action.SetActivation).target)
         assertTrue((actions[0] as Action.SetActivation).on)
         assertEquals(ActivationTarget.Field, (actions[1] as Action.SetActivation).target)
