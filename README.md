@@ -450,7 +450,7 @@ presse-papiers) avant de vider la mémoire. `Unselect()` ne fait que cela : ni l
 mémoire ne changent — l'action « Déselectionner » existe donc déjà, dans la barre d'édition
 (bouton, Ctrl+Maj+S, clic droit dans la sélection) comme dans les formules.
 
-**Tests d'état**, réservés à la condition d'un modificateur : `IsActive(id, B|M|E|F)`,
+**Tests d'état**, réservés à la condition d'un modificateur : `IsActive(B|M|E|F, id)` (type en premier),
 `IsToricSelectionOn()`, `IsOverwritingOn()`, `IsVisible(id)`.
 
 `pause()` en minuscules reste accepté comme **alias de compatibilité** de `Pause()` pour les

@@ -887,18 +887,18 @@ Comportement "Reproduction" : 0 → 0, voisin (1) : 1 → 1, formule : count(0) 
   <h3>7.2 Les tests d'état, réservés à la condition</h3>
   <p>Quatre fonctions, toutes écrites avec une majuscule, permettent d'interroger l'état de la simulation et de la vue depuis une formule. Ce sont des <b>tests</b> : ils renvoient 1 (vrai) ou 0 (faux) et s'écrivent uniquement dans la <b>condition</b> d'un modificateur ou dans le <b>prédicat</b> d'un bloc d'exécution.</p>
   <ul>
-    <li><code>IsActive(id, B)</code> — 1 quand le comportement <code>id</code> est actif, 0 quand il est inactif.</li>
-    <li><code>IsActive(id, M)</code> — 1 quand le modificateur <code>id</code> est actif, 0 quand il est inactif.</li>
-    <li><code>IsActive(id, E)</code> — 1 quand le bloc d'exécution <code>id</code> est actif, 0 quand il est inactif.</li>
-    <li><code>IsActive(id, F)</code> — 1 quand le champ <code>id</code> est actif, 0 quand il est figé.</li>
+    <li><code>IsActive(B, id)</code> — 1 quand le comportement <code>id</code> est actif, 0 quand il est inactif.</li>
+    <li><code>IsActive(M, id)</code> — 1 quand le modificateur <code>id</code> est actif, 0 quand il est inactif.</li>
+    <li><code>IsActive(E, id)</code> — 1 quand le bloc d'exécution <code>id</code> est actif, 0 quand il est inactif.</li>
+    <li><code>IsActive(F, id)</code> — 1 quand le champ <code>id</code> est actif, 0 quand il est figé.</li>
     <li><code>IsToricSelectionOn()</code> — 1 quand « Torique ? » est actif, 0 sinon.</li>
     <li><code>IsOverwritingOn()</code> — 1 quand « Écraser ? » est actif, 0 sinon.</li>
     <li><code>IsVisible(id)</code> — 1 quand les agents de type <code>id</code> sont visibles dans la vue, 0 quand ils sont masqués (par <code>Hide(id)</code> ou par l'interrupteur de l'explorateur).</li>
   </ul>
-  <pre><code>Condition : IsActive(0, B) &amp;&amp; IsVisible(0)
+  <pre><code>Condition : IsActive(B, 0) &amp;&amp; IsVisible(0)
 Actions   : Set(E, 1, OFF), AllowOverwriting(true)</code></pre>
-  <p>Le type s'écrit <code>B</code> pour un comportement, <code>M</code> pour un modificateur, <code>E</code> pour un bloc d'exécution et <code>F</code> pour un champ. Les anciens <code>IsBehaviourActive(id)</code> et <code>IsModifierActive(id)</code> restent acceptés pour les modèles déjà enregistrés, mais ils sont <b>obsolètes</b> : écrivez <code>IsActive(id, B)</code> et <code>IsActive(id, M)</code>.</p>
-  <p>La négation s'écrit avec l'opérateur <code>!</code> : <code>!IsActive(0, B)</code>. Il n'existe pas de test « inactif » séparé. Une formule d'actions qui contient un test (<code>IsActive(0, B)</code>, <code>IsVisible(0)</code>…) est refusée, et la condition d'un comportement aussi : ces tests décrivent la simulation entière et la vue, pas la cellule d'un comportement.</p>
+  <p>Le type s'écrit <b>en premier</b> : <code>B</code> pour un comportement, <code>M</code> pour un modificateur, <code>E</code> pour un bloc d'exécution, <code>F</code> pour un champ — <code>IsActive(B, 2)</code> se lit « le comportement 2 est-il actif ? ». Les anciens <code>IsBehaviourActive(id)</code> et <code>IsModifierActive(id)</code> restent acceptés pour les modèles déjà enregistrés, mais ils sont <b>obsolètes</b> : écrivez <code>IsActive(id, B)</code> et <code>IsActive(id, M)</code>.</p>
+  <p>La négation s'écrit avec l'opérateur <code>!</code> : <code>!IsActive(B, 0)</code>. Il n'existe pas de test « inactif » séparé. Une formule d'actions qui contient un test (<code>IsActive(0, B)</code>, <code>IsVisible(0)</code>…) est refusée, et la condition d'un comportement aussi : ces tests décrivent la simulation entière et la vue, pas la cellule d'un comportement.</p>
 
   <h3>7.2.1 Activer et désactiver un comportement, un modificateur, un bloc ou un champ</h3>
   <p>Une seule méta-action change l'état d'activation à l'exécution, sans modifier le modèle enregistré : <code>Set(TYPE, id, ON|OFF)</code>. Le type vient en premier, l'identifiant ensuite, l'interrupteur en dernier — la formule se lit comme une phrase, et aucun argument n'est à deviner. Le type suit la convention de <code>IsActive</code> : <code>B</code> comportement, <code>M</code> modificateur, <code>E</code> bloc d'exécution, <code>F</code> champ.</p>

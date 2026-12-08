@@ -97,6 +97,14 @@ class NetbioDynEvaluator(
      * refuses a list used as a value.
      */
     override fun evaluate(node: Expression): Value = when {
+        // IsActive(id, B) is the old order. Both arguments are numbers, so it would be read
+        // silently with another meaning (the id as a type); the symbol in second position is
+        // the signature of that order, and it is refused with the expected form.
+        node is FunctionCall && node.name.content == "IsActive" && oldIsActiveOrder(node) ->
+            throw EvaluationException(
+                "IsActive takes the type first: write IsActive(B, 0), IsActive(M, 0), " +
+                    "IsActive(E, 0) or IsActive(F, 0)"
+            )
         node is FunctionCall && node.name.content in neighbourSetFunctions ->
             neighbourSet(node.name.content, node)
         // count({0,1}): the list has no value of its own, it names types to sum
@@ -195,8 +203,10 @@ class NetbioDynEvaluator(
             }
             "IsActive" -> {
                 expectArity(name, args, 2)
-                val id = integerArgument(name, args, 0)
-                when (activationTargetArgument(name, args)) {
+                // the type comes first — IsActive(B, 2) — and the identifier follows
+                val target = activationTargetArgument(name, args)
+                val id = integerArgument(name, args, 1)
+                when (target) {
                     ActivationTarget.Behaviour -> (sim != null && sim.isRuntimeEnabled(id)).v
                     ActivationTarget.Modifier -> (sim != null && sim.isModifierUsed(id)).v
                     ActivationTarget.Block -> (sim != null && sim.isBlockActive(id)).v
@@ -213,6 +223,13 @@ class NetbioDynEvaluator(
             }
             else -> throw EvaluationException("unknown state test: $name")
         }
+    }
+
+    /** True for `IsActive(id, B)`: a type symbol written in the second position. */
+    private fun oldIsActiveOrder(node: FunctionCall): Boolean {
+        if (node.arguments.size != 2) return false
+        val second = node.arguments[1]
+        return second is VariableCall && second.name.content in setOf("B", "M", "E", "F")
     }
 
     private fun expectArity(name: String, args: List<Value>, count: Int) {
@@ -233,14 +250,19 @@ class NetbioDynEvaluator(
         return value.int
     }
 
-    /** The type code of `IsActive(id, B|M|E|F)`, with a clear message for an unknown code. */
+    /**
+     * The type code of `IsActive(B|M|E|F, id)`, read in the FIRST argument, with a clear message
+     * for an unknown code. An unknown number is almost always an old `IsActive(id, B)`: the
+     * message therefore shows the expected form instead of only naming the code.
+     */
     private fun activationTargetArgument(name: String, args: List<Value>): ActivationTarget {
-        val value = args[1]
+        val value = args[0]
         if (value is BooleanValue) throw EvaluationException(
-            "$name expects a type B (behaviour), M (modifier), E (execution block) or F (field), not a boolean"
+            "$name expects the type first — $name(B, 2), $name(M, 0), $name(E, 1), $name(F, 0) — not a boolean"
         )
         return ActivationTarget.fromNumeric(value.int) ?: throw EvaluationException(
-            "$name expects a type B (behaviour), M (modifier), E (execution block) or F (field), got ${value.int}"
+            "$name expects the type first — B (behaviour), M (modifier), E (execution block) or F (field) — " +
+                "then the identifier, for instance $name(B, 2); got the number ${value.int} as its type"
         )
     }
 

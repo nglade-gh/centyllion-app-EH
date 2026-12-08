@@ -11,7 +11,7 @@ import kotlin.test.assertTrue
  * Activation of the four kinds of model elements: behaviours (`B`), simulation modifiers (`M`),
  * execution blocks (`E`) and fields (`F`).
  *
- * `IsActive(id, type)` reads the run time state, `Activate(id, type)` and `Inactivate(id, type)`
+ * `IsActive(type, id)` reads the run time state, `Activate(id, type)` and `Inactivate(id, type)`
  * change it. The old spellings (`IsBehaviourActive`, `IsModifierActive`, `Use`, `Unuse`) stay
  * accepted for the models already recorded.
  */
@@ -56,6 +56,15 @@ class ActivationTargetsTest {
     }
 
     @Test
+    fun testTheOldArgumentOrderIsRefused() {
+        // IsActive(id, B): the type in second position is the old order. Both arguments are
+        // numbers, so it would be read with another meaning; the formula is refused instead.
+        val message = validateModifierCondition("IsActive(2, B)")!!
+        assertTrue(message.contains("type first"), message)
+        assertTrue(message.contains("IsActive(B, 0)"), message)
+    }
+
+    @Test
     fun testTheOldSpellingsStillTargetTheSameElement() {
         // Activate(id) without a type was, and remains, a behaviour
         val activate = "Activate(2)".parseActionFormula().single() as Action.SetActivation
@@ -85,11 +94,11 @@ class ActivationTargetsTest {
 
     @Test
     fun testTheThresholdOfIsActiveIsChecked() {
-        // 3 is the code of F (field) since fields are activation targets too: 4 is unknown
-        assertTrue(validateModifierCondition("IsActive(0, 4)")!!.contains("B (behaviour)"))
-        assertTrue(validateModifierCondition("IsActive(0, true)")!!.contains("not a boolean"))
-        assertTrue(validateModifierCondition("IsActive(0)")!!.contains("expects 2 arguments"))
-        assertTrue(validateModifierCondition("IsActive(true, B)")!!.contains("integer id"))
+        // the type comes first; 4 is not a type (B = 0, M = 1, E = 2, F = 3)
+        assertTrue(validateModifierCondition("IsActive(4, 0)")!!.contains("B (behaviour)"))
+        assertTrue(validateModifierCondition("IsActive(true, 0)")!!.contains("not a boolean"))
+        assertTrue(validateModifierCondition("IsActive(B)")!!.contains("expects 2 arguments"))
+        assertTrue(validateModifierCondition("IsActive(B, true)")!!.contains("integer id"))
     }
 
     // ---- run time state ----
@@ -173,12 +182,12 @@ class ActivationTargetsTest {
         val simulator = Simulator(model, simulation())
         val evaluator = createEvaluator(simulator).also { it.stateTestsAllowed = true }
 
-        assertTrue(evaluator.evaluate("IsActive(0, B)".parseExpression()).boolean)
-        assertTrue(evaluator.evaluate("IsActive(0, M)".parseExpression()).boolean)
-        assertTrue(evaluator.evaluate("IsActive(0, E)".parseExpression()).boolean)
-        assertTrue(evaluator.evaluate("IsActive(1, E)".parseExpression()).boolean)
-        assertTrue(evaluator.evaluate("IsActive(99, E)".parseExpression()).boolean, "unknown block stays active by default")
-        assertTrue(evaluator.evaluate("IsActive(1, B)".parseExpression()).boolean, "behaviour 1 is active")
+        assertTrue(evaluator.evaluate("IsActive(B, 0)".parseExpression()).boolean)
+        assertTrue(evaluator.evaluate("IsActive(M, 0)".parseExpression()).boolean)
+        assertTrue(evaluator.evaluate("IsActive(E, 0)".parseExpression()).boolean)
+        assertTrue(evaluator.evaluate("IsActive(E, 1)".parseExpression()).boolean)
+        assertTrue(evaluator.evaluate("IsActive(E, 99)".parseExpression()).boolean, "unknown block stays active by default")
+        assertTrue(evaluator.evaluate("IsActive(B, 1)".parseExpression()).boolean, "behaviour 1 is active")
     }
 
     // ---- fields ----
@@ -271,10 +280,10 @@ class ActivationTargetsTest {
         val simulator = Simulator(fieldModel("Inactivate(0, F)"), createSimulation("field", size = 10) { if (it == 0) 0 else -1 })
         val evaluator = createEvaluator(simulator).also { it.stateTestsAllowed = true }
 
-        assertTrue(evaluator.evaluate("IsActive(0, F)".parseExpression()).boolean, "the field starts active")
+        assertTrue(evaluator.evaluate("IsActive(F, 0)".parseExpression()).boolean, "the field starts active")
         simulator.oneStep()
-        assertFalse(evaluator.evaluate("IsActive(0, F)".parseExpression()).boolean, "the field is now inactive")
-        assertTrue(evaluator.evaluate("IsActive(9, F)".parseExpression()).boolean, "an unknown field counts as active")
+        assertFalse(evaluator.evaluate("IsActive(F, 0)".parseExpression()).boolean, "the field is now inactive")
+        assertTrue(evaluator.evaluate("IsActive(F, 9)".parseExpression()).boolean, "an unknown field counts as active")
     }
 
     // ---- identifiers of the blocks ----
