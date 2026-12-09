@@ -240,7 +240,9 @@ data class Reaction(
     val reactiveId: Int = -1,
     val productId: Int = -1,
     val sourceReactive: Int = -1,
-    val allowedDirection: Set<Direction> = Direction.default
+    val allowedDirection: Set<Direction> = Direction.default,
+    /** Lignes « Propriétés » de ce produit (voir [PropertyTransfer]) ; remplace [sourceReactive]. */
+    val transfers: List<PropertyTransfer> = emptyList()
 )
 
 /**
@@ -362,6 +364,8 @@ data class Behaviour(
      */
     val agePredicates: List<Predicate<Int>> = emptyList(),
     val mainReactiveId: Int = -1, val mainProductId: Int = -1, val sourceReactive: Int = -1,
+    /** Lignes « Propriétés » du produit principal (voir [PropertyTransfer]) ; remplace [sourceReactive]. */
+    val transfers: List<PropertyTransfer> = emptyList(),
     val fieldInfluences: Map<Int, Float> = emptyMap(),
     val reaction: List<Reaction> = emptyList(),
     /** Identifier of the behaviour, like those of the grains and the fields. */
