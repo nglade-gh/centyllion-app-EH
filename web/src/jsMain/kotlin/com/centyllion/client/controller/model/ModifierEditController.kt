@@ -13,7 +13,7 @@ import bulma.Field as BField
 /**
  * Editor of a simulation modifier: name, identifier, probability, activation, condition and
  * meta-actions. The condition is evaluated once per step, outside any cell, so its functions
- * take explicit coordinates: agent(x, y), age(x, y), count(id, x, y), field(id, x, y).
+ * take explicit coordinates: agent(x, y), ageAt(x, y), count(id, x, y), field(id, x, y).
  */
 class ModifierEditController(
     initialData: SimulationModifier,
@@ -205,7 +205,7 @@ class ModifierEditController(
             BField(Control(helpButton("Meta-actions", listOf(modifierActionsHelp)))),
             actionsController.container
         ),
-        p(page.i18n("The condition and the actions are evaluated once per step, outside any cell: use agent(x, y), age(x, y), count(id, x, y) and field(id, x, y).")),
+        p(page.i18n("The condition and the actions are evaluated once per step, outside any cell: use agent(x, y), ageAt(x, y), count(id, x, y) and field(id, x, y).")),
         problemsLabel
     )
 

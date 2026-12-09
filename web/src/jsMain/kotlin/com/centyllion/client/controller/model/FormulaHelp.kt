@@ -26,7 +26,7 @@ fun predicateHelpSection(page: BulmaPage): Section {
             body = listOf(
                 line("step", "Number of the current step"),
                 line("agent(x, y)", "Type of the agent at the cell (x, y), -1 when the cell is empty"),
-                line("age(x, y)", "Age of the agent at the cell (x, y), 0 when the cell is empty"),
+                line("ageAt(x, y)", "Age of the agent at the absolute cell (x, y), 0 when the cell is empty"),
                 line("count(id, x, y)", "Number of neighbours of type id around the cell (x, y)"),
                 line("field(id, x, y)", "Value of the field id at the cell (x, y)"),
                 line("IsActive(B, id)", "1 when the behaviour id is active, 0 when it is inactive"),
@@ -41,6 +41,6 @@ fun predicateHelpSection(page: BulmaPage): Section {
         ),
         p(page.i18n("The tests whose name begins with Is are written here, in the condition of the modifier, and nowhere else: an actions formula refuses them, and so does the condition of a behaviour.")),
         p(page.i18n("The type comes first: B for a behaviour, M for a simulation modifier, E for an execution block and F for a field — IsActive(B, 2), IsActive(M, 0), IsActive(E, 1), IsActive(F, 0). The old IsBehaviourActive(id) and IsModifierActive(id) are still accepted but obsolete.")),
-        p(page.i18n("Coordinates are wrapped around the grid (toroidal). There is no x, y, z variable and no age(n): those depend on the cell of a behaviour."))
+        p(page.i18n("Coordinates are wrapped around the grid (toroidal). There is no x, y, z variable, no age(n) and no age(dx, dy): those depend on the cell of a behaviour. ageAt(x, y) reads the age of any cell of the grid."))
     )
 }
