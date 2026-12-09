@@ -105,12 +105,75 @@ class ApplicableBehavior(
         }
     }
 
+    /**
+     * Propriétés autres que `age` : copy, transfer, exchange, add et sub entre le réactif source
+     * et la case du produit. Les deux types doivent déclarer la même propriété du même type (le
+     * diagnostic le vérifie quand les deux types sont connus).
+     */
+    private fun applyPropertyTransfers(
+        simulator: Simulator, transfers: List<PropertyTransfer>, productCell: Int, productId: Int
+    ) {
+        if (transfers.isEmpty() || productCell < 0) return
+        val productGrain = simulator.model.grainForId(productId) ?: return
+        transfers.forEach { transfer ->
+            // age vit dans son propre tableau, traité par ageForTransfers
+            if (transfer.property == AGE_PROPERTY) return@forEach
+            val sourceCell = cellOf(transfer.sourceReactive)
+            if (sourceCell < 0) return@forEach
+            val sourceGrain = simulator.model.grainForId(simulator.agents[sourceCell]) ?: return@forEach
+            val sourceProperty = sourceGrain.property(transfer.property) ?: return@forEach
+            val productProperty = productGrain.property(transfer.property) ?: return@forEach
+            // deux types différents ne partagent pas la valeur : l'opération est ignorée
+            if (sourceProperty.type != productProperty.type) return@forEach
+            val from = simulator.propertyValue(sourceCell, transfer.property) ?: return@forEach
+            val to = simulator.propertyValue(productCell, transfer.property) ?: return@forEach
+            when (transfer.operation) {
+                PropertyOperation.COPY ->
+                    simulator.setPropertyValue(productCell, transfer.property, from)
+                PropertyOperation.TRANSFER -> {
+                    simulator.setPropertyValue(productCell, transfer.property, from)
+                    simulator.setPropertyValue(
+                        sourceCell, transfer.property,
+                        sourceProperty.defaultValue ?: return@forEach
+                    )
+                }
+                PropertyOperation.EXCHANGE -> {
+                    simulator.setPropertyValue(productCell, transfer.property, from)
+                    simulator.setPropertyValue(sourceCell, transfer.property, to)
+                }
+                PropertyOperation.ADD ->
+                    simulator.setPropertyValue(productCell, transfer.property, combine(from, to, true))
+                PropertyOperation.SUB ->
+                    simulator.setPropertyValue(productCell, transfer.property, combine(from, to, false))
+            }
+        }
+    }
+
+    /** `to + from` ou `to - from`, composante par composante ; bool et string sont refusés. */
+    private fun combine(from: PropertyValue, to: PropertyValue, add: Boolean): PropertyValue {
+        fun combineOne(a: Double, b: Double) = if (add) b + a else b - a
+        return when {
+            from is PropertyValue.Integer && to is PropertyValue.Integer ->
+                PropertyValue.Integer(combineOne(from.value.toDouble(), to.value.toDouble()).toInt())
+            from is PropertyValue.Real && to is PropertyValue.Real ->
+                PropertyValue.Real(combineOne(from.value, to.value))
+            from is PropertyValue.Integer && to is PropertyValue.Real ->
+                PropertyValue.Real(combineOne(from.value.toDouble(), to.value))
+            from is PropertyValue.Real && to is PropertyValue.Integer ->
+                PropertyValue.Real(combineOne(from.value, to.value.toDouble()))
+            from is PropertyValue.Vector && to is PropertyValue.Vector ->
+                PropertyValue.Vector(to.components.mapIndexed { i, v -> combineOne(from.components.getOrElse(i) { 0.0 }, v) })
+            else -> to
+        }
+    }
+
     fun apply(simulator: Simulator) {
         // applies main reaction
         simulator.transform(
             index, index, behaviour.mainProductId,
             ageForTransfers(simulator, behaviour.transfers, behaviour.sourceReactive, behaviour.mainProductId)
         )
+        applyPropertyTransfers(simulator, behaviour.transfers, index, behaviour.mainProductId)
 
         // applies other reaction: each reaction line is paired with the neighbour it selected.
         //
@@ -135,6 +198,7 @@ class ApplicableBehavior(
         pairs.forEach { (reaction, reactive) ->
             val newAge = ageForTransfers(simulator, reaction.transfers, reaction.sourceReactive, reaction.productId)
             simulator.transform(reactive.index, reactive.index, reaction.productId, newAge)
+            applyPropertyTransfers(simulator, reaction.transfers, reactive.index, reaction.productId)
         }
 
         // applies actions (agent production/destruction/movement and field modifications)
