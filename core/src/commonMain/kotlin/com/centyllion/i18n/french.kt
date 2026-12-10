@@ -640,6 +640,7 @@ object French: Locale {
         "product → reactive" -> "Product →"
         "reactive → product" -> "Product ←"
         "Move" -> "Déplacer"
+        "Edition" -> "Édition"
         "Move agents" -> "Déplacer les agents"
         "Draw with the pen" -> "Dessiner au crayon"
         "Draw a rectangle" -> "Dessiner un rectangle"

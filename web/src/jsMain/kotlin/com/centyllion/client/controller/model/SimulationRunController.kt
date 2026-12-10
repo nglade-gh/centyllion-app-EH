@@ -161,7 +161,6 @@ class SimulationRunController(
     // journal comes last: it must never cover the grid
     val simulationView = Column(
         simulationViewController.container,
-        simulationViewController.editToolbar,
         journalPanel.container,
         size = ColumnSize.Full
     )
