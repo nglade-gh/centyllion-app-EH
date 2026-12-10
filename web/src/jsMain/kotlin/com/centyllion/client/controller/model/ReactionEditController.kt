@@ -43,9 +43,9 @@ class ReactionEditController(
             directionController.data = data.allowedDirection
             productController.data = context.second.grainForId(data.productId)
             sourceReactiveController.data = data.sourceReactive
-            transferController.update(
+            transferRowsController.update(
                 context.second.grainForId(data.productId)?.indexedProperties ?: emptyList(),
-                data.transfers.firstOrNull()
+                data.transfers
             )
             onUpdate(old, new, this@ReactionEditController)
         }
@@ -73,7 +73,7 @@ class ReactionEditController(
             reactiveController.readOnly = new
             productController.readOnly = new
             sourceReactiveController.readOnly = new
-            transferController.readOnly = new
+            transferRowsController.readOnly = new
             delete.hidden = new
         }
     }
@@ -124,12 +124,13 @@ class ReactionEditController(
     )
 
 
-    /** Ligne « Propriétés » de ce produit : propriété, opération, et le réactif source ci-dessus. */
-    val transferController = PropertyTransferController(
-        initial = data.transfers.firstOrNull(),
-        page = page
-    ) { transfer ->
-        this.data = this.data.copy(transfers = listOfNotNull(transfer))
+    /** Lignes « Propriétés » de ce produit : plusieurs héritages possibles, comme ailleurs. */
+    val transferRowsController = PropertyTransferRowsController(
+        page = page,
+        initial = data.transfers,
+        initialProperties = context.second.grainForId(data.productId)?.indexedProperties ?: emptyList()
+    ) { transfers ->
+        this.data = this.data.copy(transfers = transfers)
     }
 
     val delete = iconButton(Icon("times", Size.Small), ElementColor.Danger, true, size = Size.Small)
@@ -146,7 +147,7 @@ class ReactionEditController(
             ReactionRow.column(reactiveController, 0),
             ReactionRow.column(directionController, 1).apply { root.classList.add("has-text-centered") },
             ReactionRow.column(productController, 2),
-            ReactionRow.column(transferController.container, 3),
+            ReactionRow.column(transferRowsController.container, 3),
             ReactionRow.column(sourceReactiveController, 4),
             ReactionRow.column(delete, 5).apply { root.classList.add("has-text-right") },
             multiline = true
@@ -163,7 +164,7 @@ class ReactionEditController(
         reactiveController.refresh()
         directionController.refresh()
         productController.refresh()
-        transferController.refresh()
+        transferRowsController.refresh()
     }
 
 }

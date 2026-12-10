@@ -33,9 +33,9 @@ class BehaviourEditController(
             mainDirection.context = null to context.grainForId(new.mainReactiveId)?.color
             mainProductController.data = context.grainForId(new.mainProductId)
             sourceReactiveController.data = new.sourceReactive
-            transferController.update(
+            transferRowsController.update(
                 context.grainForId(data.mainProductId)?.indexedProperties ?: emptyList(),
-                data.transfers.firstOrNull()
+                data.transfers
             )
             sourceReactiveController.context = new to context
             reactionsController.data = new.reaction
@@ -119,7 +119,7 @@ class BehaviourEditController(
             mainReactiveController.readOnly = new
             mainProductController.readOnly = new
             sourceReactiveController.readOnly = new
-            transferController.readOnly = new
+            transferRowsController.readOnly = new
             reactionsController.readOnly = new
             reactionEditTile.hidden = new
             fieldPredicatesController.readOnly = new
@@ -435,11 +435,13 @@ class BehaviourEditController(
     )
 
     /** Ligne « Propriétés » du produit principal : propriété, opération, réactif source. */
-    val transferController = PropertyTransferController(
-        initial = data.transfers.firstOrNull(),
-        page = page
-    ) { transfer ->
-        this.data = this.data.copy(transfers = listOfNotNull(transfer))
+    /** Lignes « Propriétés » du comportement : plusieurs héritages possibles. */
+    val transferRowsController = PropertyTransferRowsController(
+        page = page,
+        initial = data.transfers,
+        initialProperties = context.grainForId(data.mainProductId)?.indexedProperties ?: emptyList()
+    ) { transfers ->
+        this.data = this.data.copy(transfers = transfers)
     }
 
     val addReactionButton = iconButton(Icon("plus", Size.Small), ElementColor.Primary, true, size = Size.Small) {
@@ -477,7 +479,7 @@ class BehaviourEditController(
                 ReactionRow.column(mainReactiveController, 0),
                 ReactionRow.column(mainDirection, 1).apply { root.classList.add("has-text-centered") },
                 ReactionRow.column(mainProductController, 2),
-                ReactionRow.column(transferController.container, 3),
+                ReactionRow.column(transferRowsController.container, 3),
                 ReactionRow.column(sourceReactiveController, 4),
                 ReactionRow.column(addReactionButton, 5).apply { root.classList.add("has-text-right") }
             ),

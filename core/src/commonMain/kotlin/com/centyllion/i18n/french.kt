@@ -636,6 +636,9 @@ object French: Locale {
         "The gallery of this browser could not be copied to %0: it stays in the browser." ->
             "La galerie de ce navigateur n'a pas pu être copiée dans %0 : elle reste dans le navigateur."
         "Copy" -> "Copier"
+        "all properties" -> "toutes"
+        "product → reactive" -> "Product →"
+        "reactive → product" -> "Product ←"
         "Move" -> "Déplacer"
         "Move agents" -> "Déplacer les agents"
         "Draw with the pen" -> "Dessiner au crayon"

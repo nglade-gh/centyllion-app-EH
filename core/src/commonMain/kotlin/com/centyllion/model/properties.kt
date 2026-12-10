@@ -41,6 +41,17 @@ enum class PropertyType {
 /** Nom de la propriété intégrée : toujours présente, non supprimable, de type entier non signé. */
 const val AGE_PROPERTY: String = "age"
 
+/**
+ * Propriété spéciale « toutes » : une ligne « Propriétés » qui la porte applique son opération à
+ * **toutes** les propriétés communes aux deux types (même nom, même type), `age` compris. C'est
+ * l'héritage de plusieurs propriétés en une seule ligne ; les noms restent ceux du produit, donc
+ * deux types qui ne partagent qu'une partie de leurs propriétés ne se copient que celle-là.
+ */
+const val ALL_PROPERTIES: String = "*"
+
+/** Vrai pour une ligne qui vise toutes les propriétés communes. */
+val PropertyTransfer.isAllProperties: Boolean get() = property == ALL_PROPERTIES
+
 /** Âge d'un agent de ce type au moment où il apparaît (0 si le type n'existe pas). */
 fun GrainModel.initialAgeOf(grainId: Int): Int = grainForId(grainId)?.initialAge ?: 0
 
@@ -48,6 +59,24 @@ fun GrainModel.initialAgeOf(grainId: Int): Int = grainForId(grainId)?.initialAge
 val propertyNamePattern = Regex("[A-Za-z_][A-Za-z0-9_]*")
 
 fun isPropertyName(name: String): Boolean = propertyNamePattern.matches(name)
+
+/**
+ * `to + from` ou `to - from`, composante par composante. Les types `bool` et `string` ne se
+ * combinent pas : la valeur du produit est rendue inchangée (le diagnostic refuse l'opération).
+ */
+fun combinePropertyValues(from: PropertyValue, to: PropertyValue, add: Boolean): PropertyValue {
+    fun one(a: Double, b: Double) = if (add) b + a else b - a
+    return when {
+        from is PropertyValue.Integer && to is PropertyValue.Integer ->
+            PropertyValue.Integer(one(from.value.toDouble(), to.value.toDouble()).toInt())
+        from is PropertyValue.Real && to is PropertyValue.Real -> PropertyValue.Real(one(from.value, to.value))
+        from is PropertyValue.Integer && to is PropertyValue.Real -> PropertyValue.Real(one(from.value.toDouble(), to.value))
+        from is PropertyValue.Real && to is PropertyValue.Integer -> PropertyValue.Real(one(from.value, to.value.toDouble()))
+        from is PropertyValue.Vector && to is PropertyValue.Vector ->
+            PropertyValue.Vector(to.components.mapIndexed { i, v -> one(from.components.getOrElse(i) { 0.0 }, v) })
+        else -> to
+    }
+}
 
 /** Valeur typée d'une propriété : valeur par défaut, et plus tard valeur lue ou écrite. */
 sealed class PropertyValue {
@@ -99,6 +128,17 @@ enum class PropertyOperation {
         }
 }
 
+/** Sens d'une ligne « Propriétés » : de quel côté se trouve la source de la valeur. */
+@Serializable
+enum class TransferSide {
+    /** La valeur vient du réactif et va au produit (comportement historique). */
+    @SerialName("reactive") REACTIVE,
+    /** La valeur vient du produit et va au réactif. */
+    @SerialName("product") PRODUCT;
+
+    val other: TransferSide get() = if (this == REACTIVE) PRODUCT else REACTIVE
+}
+
 /**
  * Une ligne « Propriétés » d'un produit : quelle propriété, quelle opération, quel réactif source.
  *
@@ -110,7 +150,12 @@ enum class PropertyOperation {
 data class PropertyTransfer(
     val property: String = AGE_PROPERTY,
     val operation: PropertyOperation = PropertyOperation.COPY,
-    val sourceReactive: Int = 1
+    val sourceReactive: Int = 1,
+    /**
+     * Côté d'où vient la valeur : [TransferSide.REACTIVE] (défaut, la destination est le produit)
+     * ou [TransferSide.PRODUCT] (la destination est le réactif).
+     */
+    val source: TransferSide = TransferSide.REACTIVE
 )
 
 /** Identifiant du type d'agent du réactif [index] (1 = agent principal, 2 à N+1 = voisins). */

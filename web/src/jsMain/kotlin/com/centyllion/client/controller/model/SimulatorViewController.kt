@@ -161,7 +161,7 @@ class SimulatorViewController(
         colorsValid = false
     }
 
-    private fun rgbOf(name: String): Triple<Int, Int, Int>? = colorNames[name]
+    private fun rgbOf(name: String): Triple<Int, Int, Int>? = colorToRgb(name)
 
     private fun packed(name: String, default: Triple<Int, Int, Int>): Int {
         val (r, g, b) = rgbOf(name) ?: default
