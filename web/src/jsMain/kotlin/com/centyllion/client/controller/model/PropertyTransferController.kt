@@ -34,13 +34,10 @@ class PropertyTransferController(
             operationDropdown.disabled = value
         }
 
-    private val propertyIcon = Icon("tag")
-    private val operationIcon = Icon("exchange-alt")
-
-    val propertyDropdown: Dropdown =
-        Dropdown(text = propertyLabel(), icon = propertyIcon, rounded = true)
-    val operationDropdown: Dropdown =
-        Dropdown(text = operationLabel(), icon = operationIcon, rounded = true)
+    // Plus d'icône dans ces deux menus : l'étiquette et les deux flèches mangeaient la largeur
+    // utile et se répétaient à chaque ligne ; le texte suffit.
+    val propertyDropdown: Dropdown = Dropdown(text = propertyLabel(), rounded = true)
+    val operationDropdown: Dropdown = Dropdown(text = operationLabel(), rounded = true)
 
     val container: Field = Field(
         Control(propertyDropdown), Control(operationDropdown), addons = true
@@ -88,14 +85,14 @@ class PropertyTransferController(
     }
 
     private fun propertyItems(): List<DropdownItem> = buildList {
-        add(DropdownSimpleItem(page.i18n("none"), Icon("times-circle")) { choose(null) })
+        add(DropdownSimpleItem(page.i18n("none")) { choose(null) })
         properties.forEach { (id, property) ->
-            add(DropdownSimpleItem("$id  ${property.name}", Icon("tag")) { choose(property.name) })
+            add(DropdownSimpleItem("$id  ${property.name}") { choose(property.name) })
         }
     }
 
     private fun operationItems(): List<DropdownItem> = PropertyOperation.entries.map { operation ->
-        DropdownSimpleItem(operationLabel(operation), Icon("exchange-alt")) { choose(operation) }
+        DropdownSimpleItem(operationLabel(operation)) { choose(operation) }
     }
 
     private fun propertyLabel(): String = transfer?.let { current ->
