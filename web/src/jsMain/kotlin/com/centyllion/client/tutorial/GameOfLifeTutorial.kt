@@ -161,7 +161,7 @@ class GameOfLifeTutorial(
             }
             p {
                 +i18n("Documentation on formulas: ")
-                a("https://centyllion.com/fr/documentation.html", "_blank") {
+                a("help.html", "_blank") {
                     span("icon is-primary") { i("fas fa-book") }
                 }
                 + "."

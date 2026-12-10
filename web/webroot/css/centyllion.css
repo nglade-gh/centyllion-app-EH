@@ -11757,6 +11757,43 @@ hr.centy-block-separator {
     opacity: 1;
 }
 
+/* Infobulle des boutons : apparaît après deux secondes de survol, disparaît aussitôt. */
+.centy-tooltip {
+    position: relative;
+}
+
+.centy-tooltip::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    left: 50%;
+    top: 100%;
+    transform: translateX(-50%);
+    margin-top: 0.4rem;
+    padding: 0.2rem 0.45rem;
+    border-radius: 4px;
+    background: rgba(20, 20, 24, 0.92);
+    color: #fff;
+    font-size: 0.72rem;
+    font-weight: 400;
+    line-height: 1.2;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    z-index: 60;
+    /* pas de transition à la disparition : l'infobulle s'efface dès que la souris quitte */
+    transition: opacity 0s linear 0s, visibility 0s linear 0s;
+}
+
+/* spécificité renforcée : aucune règle de bouton ne peut annuler le délai */
+.centy-tooltip.centy-tooltip:hover::after,
+.centy-tooltip.centy-tooltip:focus-visible::after {
+    opacity: 1;
+    visibility: visible;
+    /* l'infobulle n'apparaît qu'après deux secondes de survol */
+    transition: opacity 0.15s ease 2s, visibility 0s linear 2s;
+}
+
 /* Behaviour editor: block titles — centered, dark red, bold, underlined */
 .centy-block-title {
     text-align: center;
