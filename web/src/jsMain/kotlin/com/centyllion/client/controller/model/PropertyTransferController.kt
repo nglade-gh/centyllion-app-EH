@@ -1,6 +1,7 @@
 package com.centyllion.client.controller.model
 
 import bulma.*
+import org.w3c.dom.HTMLElement
 import com.centyllion.client.page.BulmaPage
 import com.centyllion.model.AgentProperty
 import com.centyllion.model.PropertyOperation
@@ -46,6 +47,15 @@ class PropertyTransferController(
     init {
         propertyDropdown.items = propertyItems()
         operationDropdown.items = operationItems()
+        // le panneau des réactions est nettement plus étroit dans Endless_Bloom : deux menus et
+        // une croix ne tiennent dans la colonne qu'avec des boutons compacts
+        for (dropdown in listOf(propertyDropdown, operationDropdown)) {
+            dropdown.root.style.fontSize = "0.85rem"
+            (dropdown.root.querySelector("button") as? HTMLElement)?.let { button ->
+                button.style.padding = "0.2rem 0.45rem"
+                button.style.fontSize = "0.85rem"
+            }
+        }
     }
 
     /** Nouveau contexte : propriétés du produit et ligne courante. */

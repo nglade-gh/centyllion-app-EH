@@ -17,9 +17,9 @@ import kotlin.properties.Delegates.observable
 object ReactionRow {
     val sizes = listOf(
         ColumnSize.S2,  // réactifs
-        ColumnSize.S2,  // directions : le mot « Directions » ne tient pas dans une colonne sur douze
+        ColumnSize.S2,  // directions : le panneau est étroit ici, « Directions » a besoin de deux
         ColumnSize.S2,  // produits
-        ColumnSize.S4,  // propriétés (menus + croix)
+        ColumnSize.S4,  // propriétés : deux menus (pas de menu de sens) + croix
         ColumnSize.S1,  // réactif source
         ColumnSize.S1   // suppression
     )
