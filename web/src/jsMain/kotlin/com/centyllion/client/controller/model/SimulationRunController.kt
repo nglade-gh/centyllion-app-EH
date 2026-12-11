@@ -169,15 +169,20 @@ class SimulationRunController(
      * The run bar above the grid: Rewind, Run, Step, Stop, the speed and the step counter. A
      * property so that the tour of the first connection can frame the bar itself.
      */
+    // les deux lignes de la barre sont alignées sur le même bord gauche : le contenu centré de
+    // chacune donnait deux alignements différents, et la seconde ligne semblait flotter
     val runBar: Level = Level(
-        center = listOf(
+        left = listOf(
             BField(
                 Control(rewindButton), Control(runButton), Control(stepButton), Control(stopButton),
                 Control(parallelButton),
                 addons = true
             ),
-            Control(stepLabel),
-            BField(Control(fpsSlider), Control(fpsLabel), grouped = true)
+            Control(stepLabel).apply { root.style.marginLeft = "0.9rem" },
+            BField(Control(fpsSlider), Control(fpsLabel), grouped = true).apply {
+                root.style.marginLeft = "1.4rem"
+                root.style.marginBottom = "0"
+            }
         ),
         right = listOf(
             BField(Control(resetOrbitButton), Control(fullscreenButton), grouped = true)
