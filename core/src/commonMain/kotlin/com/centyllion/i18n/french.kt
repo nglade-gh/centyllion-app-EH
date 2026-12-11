@@ -641,6 +641,7 @@ object French: Locale {
         "reactive → product" -> "Product ←"
         "Move" -> "Déplacer"
         "Paste options" -> "Collage"
+        "Impermeable" -> "Imperméable"
         "Edition" -> "Édition"
         "Move agents" -> "Déplacer les agents"
         "Draw with the pen" -> "Dessiner au crayon"
