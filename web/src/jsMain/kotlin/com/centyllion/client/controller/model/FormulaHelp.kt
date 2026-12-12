@@ -36,11 +36,14 @@ fun predicateHelpSection(page: BulmaPage): Section {
                 line("IsToricSelectionOn()", "1 when the Toric ? switch of the edit bar is on, 0 when it is off"),
                 line("IsOverwritingOn()", "1 when the Overwrite ? switch of the edit bar is on, 0 when it is off"),
                 line("IsVisible(id)", "1 when the agents of type id are visible in the simulation view, 0 when they are hidden"),
+                line("GetBoundaryType(ObjectType, id, Boundary)", "ObjectType: A = agent, B = behaviour, F = field. Boundary: L = left, R = right, U = up, D = down. Returns 0 for a closed wall, 1 for a toric one, 2 for a Dirichlet one"),
+                line("GetBoundaryValue(Boundary, id)", "Value imposed by that wall of the field id; 0 when the wall is not a Dirichlet one. Boundary: L, R, U, D"),
             ),
             fullWidth = true, striped = true
         ),
         p(page.i18n("The tests whose name begins with Is are written here, in the condition of the modifier, and nowhere else: an actions formula refuses them, and so does the condition of a behaviour.")),
         p(page.i18n("The type comes first: B for a behaviour, M for a simulation modifier, E for an execution block and F for a field — IsActive(B, 2), IsActive(M, 0), IsActive(E, 1), IsActive(F, 0). The old IsBehaviourActive(id) and IsModifierActive(id) are still accepted but obsolete.")),
+        p(page.i18n("The identifiers are mandatory: GetBoundaryType(ObjectType, id, Boundary) and GetBoundaryValue(Boundary, id) always say which object the wall is read from. The short forms GetBoundaryType(F, L) and GetBoundaryValue(L), which silently read element 0, are no longer accepted: they hid the object under test. In GetBoundaryValue the identifier is always a field id, even when the wall read is that of an agent or of a behaviour.")),
         p(page.i18n("Coordinates are wrapped around the grid (toroidal). There is no x, y, z variable, no age(n) and no age(dx, dy): those depend on the cell of a behaviour. ageAt(x, y) reads the age of any cell of the grid."))
     )
 }
