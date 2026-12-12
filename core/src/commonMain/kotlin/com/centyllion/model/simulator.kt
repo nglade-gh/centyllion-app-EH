@@ -100,7 +100,6 @@ class ApplicableBehavior(
                     simulator.setAgeAt(sourceCell, base.coerceAtLeast(0))
                     simulator.setAgeAt(index, simulator.model.initialAgeOf(simulator.agents[index]))
                 }
-                PropertyOperation.EXCHANGE -> simulator.setAgeAt(sourceCell, base.coerceAtLeast(0))
                 PropertyOperation.ADD -> simulator.setAgeAt(sourceCell, destinationAge + base)
                 PropertyOperation.SUB -> simulator.setAgeAt(sourceCell, (destinationAge - base).coerceAtLeast(0))
             }
@@ -115,17 +114,13 @@ class ApplicableBehavior(
                 if (sourceCell >= 0) simulator.setAgeAt(sourceCell, simulator.model.initialAgeOf(simulator.agents[sourceCell]))
                 sourceAge
             }
-            PropertyOperation.EXCHANGE -> {
-                if (sourceCell >= 0) simulator.setAgeAt(sourceCell, base)
-                sourceAge
-            }
             PropertyOperation.ADD -> base + sourceAge
             PropertyOperation.SUB -> (base - sourceAge).coerceAtLeast(0)
         }
     }
 
     /**
-     * Propriétés autres que `age` : copy, transfer, exchange, add et sub entre le réactif source
+     * Propriétés autres que `age` : copy, transfer, add et sub entre le réactif source
      * et la case du produit. Le type du produit et celui de la source doivent déclarer la même
      * propriété du même type (le diagnostic le vérifie quand les deux types sont connus).
      */
@@ -170,10 +165,6 @@ class ApplicableBehavior(
                     sourceCell, property,
                     sourceProperty.defaultValue ?: return
                 )
-            }
-            PropertyOperation.EXCHANGE -> {
-                simulator.setPropertyValue(destinationCell, property, from)
-                simulator.setPropertyValue(sourceCell, property, to)
             }
             PropertyOperation.ADD ->
                 simulator.setPropertyValue(destinationCell, property, combinePropertyValues(from, to, true))

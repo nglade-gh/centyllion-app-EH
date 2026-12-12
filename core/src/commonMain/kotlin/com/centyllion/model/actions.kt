@@ -289,6 +289,18 @@ val deprecatedActionNames: Map<String, String> = mapOf(
 )
 
 /** Accepted arities of each action: some names are overloaded (relative or global). */
+/**
+ * Actions retirées du langage, avec ce qu'il faut écrire à la place : un ancien modèle reçoit une
+ * erreur qui indique la réécriture, au lieu d'un « unknown action » muet.
+ */
+private val removedActions = mapOf(
+    "Activate" to "Set(B, id, ON)",
+    "Inactivate" to "Set(B, id, OFF)",
+    "Use" to "Set(M, id, ON)",
+    "Unuse" to "Set(M, id, OFF)",
+    "exchange" to """copy("poids", reactive(2), product(1)) or transfer("poids", reactive(2), product(1))""",
+)
+
 private val actionArities = mapOf(
     "Add" to intArrayOf(2, 3),
     "Remove" to intArrayOf(3),
@@ -311,8 +323,6 @@ private val actionArities = mapOf(
     "Set" to intArrayOf(3),
     "Activate" to intArrayOf(1, 2),
     "Inactivate" to intArrayOf(1, 2),
-    "Use" to intArrayOf(1),
-    "Unuse" to intArrayOf(1),
     "DrawLine" to intArrayOf(5),
 )
 
@@ -325,7 +335,7 @@ private val shapeActions: Set<String> = setOf("AddRect", "AddCircle", "EraseRect
 private const val availableActions =
     "Add, Remove, Move, SetField, AddField, ClearField, Pause, RunOneStep, RunNStep, Rewind, Restart, Capture, " +
         "AddRect, AddCircle, EraseRect, EraseCircle, Erase, Set(B|M|E|F, id, ON|OFF), DrawLine " +
-        "(obsolete names still accepted: pause, AddDisc, EraseDisc, Activate, Inactivate, Use, Unuse)"
+        "(obsolete spellings still accepted: pause, AddDisc, EraseDisc)"
 
 /** Grid commands of the meta-actions: they are parsed by [parseGridCommandCall]. */
 private const val availableGridCommands =
@@ -405,6 +415,9 @@ fun String.parseActionFormula(allowMeta: Boolean = true): List<Action> {
             return@map Action.Grid(gridCall)
         }
         val arities = actionArities[name]
+            ?: removedActions[name]?.let { replacement ->
+                throw IllegalArgumentException("$name no longer exists: write $replacement instead")
+            }
             ?: throw IllegalArgumentException(
                 "Unknown action '$name' (available: $availableActions; grid commands: $availableGridCommands)"
             )
@@ -606,8 +619,7 @@ fun String.parseActionFormula(allowMeta: Boolean = true): List<Action> {
             "Activate" -> Action.SetActivation(activationTarget ?: ActivationTarget.Behaviour, args[0], true)
             "Inactivate" -> Action.SetActivation(activationTarget ?: ActivationTarget.Behaviour, args[0], false)
             "DrawLine" -> Action.DrawLine(args[0], args[1], args[2], args[3], args[4])
-            "Use" -> Action.SetActivation(ActivationTarget.Modifier, args[0], true)
-            else -> Action.SetActivation(ActivationTarget.Modifier, args[0], false)
+            else -> error("unknown action $name: it should have been refused by the arity table")
         }
         if (!allowMeta && isMetaAction(parsed)) {
             throw IllegalArgumentException(

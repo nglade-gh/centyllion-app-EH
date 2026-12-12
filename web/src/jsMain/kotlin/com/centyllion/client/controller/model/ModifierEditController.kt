@@ -146,7 +146,7 @@ class ModifierEditController(
         ),
         SubTitle(page.i18n("State tests")),
         p(page.i18n("The tests whose name begins with Is (IsActive, IsToricSelectionOn, IsVisible…) test the state of the simulation: they are written in the Condition of the modifier, never here. An actions formula that calls one of them is refused.")),
-        p(page.i18n("The type of IsActive is written B for a behaviour, M for a simulation modifier, E for an execution block and F for a field. Use(id) and Unuse(id) are the old spellings of Activate(id, M) and Inactivate(id, M): they are still accepted but obsolete.")),
+        p(page.i18n("The type of IsActive is written B for a behaviour, M for a simulation modifier, E for an execution block and F for a field. Set(M, id, ON) and Set(M, id, OFF) are the old spellings of Set(B, id, M, ON) and Set(B, id, M, OFF): they are still accepted but obsolete.")),
         p(page.i18n("The identifiers are those displayed in the explorer, after the name: name (id). Arguments can be expressions built on the condition functions.")),
         p(page.i18n("fill is written after the other arguments, as the literal true or false: AddRect(1, 10, 0, 0, 9, 9, false) draws the border of the rectangle and EraseCircle(50, 50, 10, false) erases the ring of the disc. Omitting it means true, the solid shape, so a formula written before the flag existed keeps its meaning.")),
         p(page.i18n("AddRect and AddCircle draw their positions among the empty cells of the zone: asking for more agents than there are free cells adds only the free ones.")),
