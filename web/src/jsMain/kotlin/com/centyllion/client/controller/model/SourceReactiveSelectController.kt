@@ -5,6 +5,7 @@ import com.centyllion.client.page.BulmaPage
 import com.centyllion.model.ANY_AGENT
 import com.centyllion.model.Behaviour
 import com.centyllion.model.GrainModel
+import com.centyllion.model.colorToCss
 import kotlin.properties.Delegates.observable
 
 class SourceReactiveSelectController(
@@ -33,7 +34,7 @@ class SourceReactiveSelectController(
     }
 
     val icon = Icon(indexIcon(data)).apply {
-        root.style.color = indexColor(data)
+        root.style.color = colorToCss(indexColor(data))
     }
 
     val dropdown: Dropdown = Dropdown(text = indexLabel(data), icon = icon, rounded = true).apply { items = items() }
@@ -42,7 +43,7 @@ class SourceReactiveSelectController(
 
     private fun item(index: Int): DropdownSimpleItem {
         val grainIcon = Icon(indexIcon(index))
-        grainIcon.root.style.color = indexColor(index)
+        grainIcon.root.style.color = colorToCss(indexColor(index))
         return DropdownSimpleItem(indexLabel(index), grainIcon) {
             this.data = index
             this.dropdown.toggleDropdown()
@@ -54,12 +55,25 @@ class SourceReactiveSelectController(
         dropdown.toggleDropdown()
     }
 
-    private fun indexLabel(index: Int) = if (index >= 0) page.i18n("reactive %0", index + 1) else page.i18n("none")
+    /**
+     * « Predateur [2] » : le numéro écrit entre crochets est celui que prennent `get`, `set`,
+     * `copy`… (`n` = numéro de réactif, 1 = agent principal).
+     */
+    private fun indexLabel(index: Int): String {
+        if (index < 0) return page.i18n("none")
+        val grainId = grainIdOf(index)
+        // un agent « quelconque » n'a pas de type : il se nomme, au lieu de s'appeler « aucun »
+        if (grainId == ANY_AGENT) return page.i18n("any agent") + " [${index + 1}]"
+        val grain = context.second.grainForId(grainId)
+        val name = grain?.let { it.label() } ?: page.i18n("none")
+        return "$name [${index + 1}]"
+    }
 
     /** Grain designated by reactive [index] (0 = main reactive), or [ANY_AGENT] / -1. */
     private fun grainIdOf(index: Int) = if (index == 0)
         context.first.mainReactiveId else
-        context.first.reaction[index - 1].reactiveId
+        // un comportement sans réaction rendait tout éditeur impossible : index hors liste = -1
+        context.first.reaction.getOrNull(index - 1)?.reactiveId ?: -1
 
     /** A wildcard reactive has no grain: show it distinctly from an empty cell. */
     private fun indexIcon(index: Int) = when {
@@ -77,15 +91,25 @@ class SourceReactiveSelectController(
         else -> context.second.grainForId(grainIdOf(index))?.color ?: ""
     }
 
-    private fun items() = listOf(item(0)) +
-            context.first.reaction.mapIndexed { index, _ -> item(index + 1) } +
-            emptyItem()
+    /**
+     * Réactifs réellement disponibles : l'agent principal s'il est défini, puis chaque ligne de
+     * réaction qui désigne un agent. Une ligne sans réactif n'offre rien à copier : elle est
+     * omise. L'entrée « none » disparaît aussi — une ligne d'héritage n'a de sens qu'avec une
+     * source, et elle doublonnait avec un agent de type indéterminé, tous deux étiquetés
+     * « aucun ».
+     */
+    private fun items(): List<DropdownItem> = buildList {
+        if (grainIdOf(0) != -1) add(item(0))
+        context.first.reaction.forEachIndexed { index, _ ->
+            if (grainIdOf(index + 1) != -1) add(item(index + 1))
+        }
+    }
 
 
     override fun refresh() {
         dropdown.text = indexLabel(data)
         icon.icon = indexIcon(data)
-        icon.root.style.color = indexColor(data)
+        icon.root.style.color = colorToCss(indexColor(data))
     }
 
 }

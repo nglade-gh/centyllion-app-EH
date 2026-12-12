@@ -4,6 +4,7 @@ import bulma.*
 import com.centyllion.client.page.BulmaPage
 import com.centyllion.model.ANY_AGENT
 import com.centyllion.model.Grain
+import com.centyllion.model.colorToCss
 import kotlin.properties.Delegates.observable
 
 /**
@@ -20,6 +21,12 @@ import kotlin.properties.Delegates.observable
  */
 class ReactiveSelectController(
     reactiveId: Int, grains: List<Grain>, val page: BulmaPage,
+    /**
+     * Numéro de ce réactif dans le comportement (1 = agent principal, 2 = première ligne de
+     * réaction…) : il est écrit entre crochets après le nom de l'agent, parce que c'est
+     * exactement le `n` de get("poids", 2), set("poids", 2, 5), copy, add…
+     */
+    val reactiveNumber: Int? = null,
     var onUpdate: (old: Int, new: Int, controller: ReactiveSelectController) -> Unit = { _, _, _ -> }
 ) : Controller<Int, List<Grain>, Field> {
 
@@ -46,18 +53,26 @@ class ReactiveSelectController(
     private fun grain(id: Int): Grain? = if (id < 0) null else context.firstOrNull { it.id == id }
 
     fun label(id: Int) = when (id) {
-        ANY_AGENT -> page.i18n("Any agent")
-        else -> grain(id)?.label() ?: page.i18n("none")
+        ANY_AGENT -> page.i18n("Any agent") + number()
+        else -> grain(id)?.label()?.plus(number()) ?: page.i18n("none")
     }
+
+    /** «  [2] », ou rien quand le numéro n'est pas connu. */
+    private fun number() = reactiveNumber?.let { " [$it]" } ?: ""
 
     private fun iconName(id: Int) = when (id) {
         ANY_AGENT -> "asterisk"
         else -> grain(id)?.icon ?: "times-circle"
     }
 
+    /**
+     * Couleur CSS de la pastille. Le modèle stocke `hsv(0.0,0.7,0.8)`, un nom de palette ou un
+     * `#rrggbb` : seul [colorToCss] sait en faire une couleur que le navigateur comprend, et
+     * sans lui la pastille restait grise.
+     */
     private fun iconColor(id: Int) = when {
         id == ANY_AGENT -> "#7a7a7a"
-        else -> grain(id)?.color ?: ""
+        else -> grain(id)?.let { colorToCss(it.color) } ?: ""
     }
 
     val icon = Icon(iconName(data)).apply { root.style.color = iconColor(data) }

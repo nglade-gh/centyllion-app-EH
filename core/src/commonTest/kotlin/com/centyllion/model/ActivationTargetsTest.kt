@@ -82,14 +82,15 @@ class ActivationTargetsTest {
 
     @Test
     fun testAnUnknownTypeIsRefused() {
-        val message = validateModifierActions("Set(B, 1, X, ON)")!!
+        val message = validateModifierActions("Set(X, 1, ON)")!!
         assertTrue(message.contains("B (behaviour)"), message)
         assertTrue(message.contains("M (modifier)"), message)
         assertTrue(message.contains("E (execution block)"), message)
         assertTrue(message.contains("F (field)"), message)
 
-        assertTrue(validateModifierActions("Set(B, 1, B, 2, ON)")!!.contains("optional type"))
-        assertTrue(validateModifierActions("Set(M, 0, 1, ON)")!!.contains("expects 1 argument"))
+        // la forme sans type, ni identifiant explicite, est refusée : Set attend trois arguments
+        assertTrue(validateModifierActions("Set(B, 1)")!!.contains("Set expects 3 arguments"))
+        assertTrue(validateModifierActions("Set(B, 1, ON, OFF)")!!.contains("Set expects 3 arguments"))
     }
 
     @Test
@@ -138,7 +139,7 @@ class ActivationTargetsTest {
 
     @Test
     fun testInactivatingABlockStopsItsBehaviours() {
-        val simulator = Simulator(activationModel(modifierActions = "Set(B, 1, E, OFF)"), simulation())
+        val simulator = Simulator(activationModel(modifierActions = "Set(E, 1, OFF)"), simulation())
         assertTrue(simulator.isBlockActive(1))
 
         simulator.oneStep()
@@ -153,7 +154,7 @@ class ActivationTargetsTest {
     @Test
     fun testActivatingABlockRestartsItsBehaviours() {
         val simulator = Simulator(
-            activationModel(block1Enabled = false, modifierActions = "Set(B, 1, E, ON)"),
+            activationModel(block1Enabled = false, modifierActions = "Set(E, 1, ON)"),
             simulation()
         )
         assertFalse(simulator.isBlockActive(1))
@@ -168,7 +169,7 @@ class ActivationTargetsTest {
 
     @Test
     fun testRewindRestoresTheBlockActivation() {
-        val simulator = Simulator(activationModel(modifierActions = "Set(B, 1, E, OFF)"), simulation())
+        val simulator = Simulator(activationModel(modifierActions = "Set(E, 1, OFF)"), simulation())
         simulator.oneStep()
         assertFalse(simulator.isBlockActive(1))
 
@@ -194,7 +195,7 @@ class ActivationTargetsTest {
 
     @Test
     fun testAFieldIsAnActivationTarget() {
-        val actions = "Set(B, 0, F, ON); Set(B, 1, F, OFF)".parseActionFormula()
+        val actions = "Set(F, 0, ON); Set(F, 1, OFF)".parseActionFormula()
         assertEquals(ActivationTarget.Field, (actions[0] as Action.SetActivation).target)
         assertTrue((actions[0] as Action.SetActivation).on)
         assertEquals(ActivationTarget.Field, (actions[1] as Action.SetActivation).target)
@@ -224,7 +225,7 @@ class ActivationTargetsTest {
     fun testInactivatingAFieldFreezesIt() {
         // the field lives during step 1; the modifier of step 2 turns it off before that step runs
         val simulator = Simulator(
-            fieldModel("Set(B, 0, F, OFF)", formula = "step == 2"),
+            fieldModel("Set(F, 0, OFF)", formula = "step == 2"),
             createSimulation("field", size = 10) { if (it == 0) 0 else -1 }
         )
         assertTrue(simulator.isFieldActive(0))
@@ -245,9 +246,9 @@ class ActivationTargetsTest {
     @Test
     fun testActivatingAFieldMakesItLiveAgain() {
         // frozen at step 2, live again at step 4: the field must start evolving again
-        val model = fieldModel("Set(B, 0, F, OFF)", formula = "step == 2").let { model ->
+        val model = fieldModel("Set(F, 0, OFF)", formula = "step == 2").let { model ->
             model.copy(modifiers = model.modifiers + SimulationModifier(
-                name = "resume", id = 1, formula = "step == 4", actions = "Set(B, 0, F, ON)"
+                name = "resume", id = 1, formula = "step == 4", actions = "Set(F, 0, ON)"
             ))
         }
         val simulator = Simulator(model, createSimulation("field", size = 10) { if (it == 0) 0 else -1 })
@@ -267,7 +268,7 @@ class ActivationTargetsTest {
 
     @Test
     fun testRewindMakesEveryFieldLiveAgain() {
-        val simulator = Simulator(fieldModel("Set(B, 0, F, OFF)"), createSimulation("field", size = 10) { if (it == 0) 0 else -1 })
+        val simulator = Simulator(fieldModel("Set(F, 0, OFF)"), createSimulation("field", size = 10) { if (it == 0) 0 else -1 })
         simulator.oneStep()
         assertFalse(simulator.isFieldActive(0))
 
@@ -277,7 +278,7 @@ class ActivationTargetsTest {
 
     @Test
     fun testIsActiveReadsTheField() {
-        val simulator = Simulator(fieldModel("Set(B, 0, F, OFF)"), createSimulation("field", size = 10) { if (it == 0) 0 else -1 })
+        val simulator = Simulator(fieldModel("Set(F, 0, OFF)"), createSimulation("field", size = 10) { if (it == 0) 0 else -1 })
         val evaluator = createEvaluator(simulator).also { it.stateTestsAllowed = true }
 
         assertTrue(evaluator.evaluate("IsActive(F, 0)".parseExpression()).boolean, "the field starts active")

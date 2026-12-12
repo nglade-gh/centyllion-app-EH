@@ -124,8 +124,14 @@ class ApplicableBehavior(
      * et la case du produit. Le type du produit et celui de la source doivent déclarer la même
      * propriété du même type (le diagnostic le vérifie quand les deux types sont connus).
      */
+    /**
+     * Propriétés autres que `age` : copy, transfer, add et sub entre le réactif source
+     * et la case du produit. Le type du produit et celui de la source doivent déclarer la même
+     * propriété du même type (le diagnostic le vérifie quand les deux types sont connus).
+     */
     private fun applyPropertyTransfers(
-        simulator: Simulator, transfers: List<PropertyTransfer>, productCell: Int, productId: Int
+        simulator: Simulator, transfers: List<PropertyTransfer>, productCell: Int, productId: Int,
+        productCells: IntArray = IntArray(0)
     ) {
         if (transfers.isEmpty() || productCell < 0) return
         val productGrain = simulator.model.grainForId(productId) ?: return
@@ -134,24 +140,35 @@ class ApplicableBehavior(
             // les propriétés absentes d'un des deux types sont ignorées plus bas, faute de type
             val names = if (transfer.property == ALL_PROPERTIES) productGrain.properties.map { it.name }
             else listOf(transfer.property)
-            names.forEach { name -> applyPropertyTransfer(simulator, transfer, name, productCell, productGrain) }
+            names.forEach { name ->
+                applyPropertyTransfer(simulator, transfer, name, productCell, productGrain, productCells)
+            }
         }
     }
 
-    /** Une propriété d'une ligne « Propriétés » : `age` est déjà traité par [ageForTransfers]. */
+    /**
+     * Une ligne « Propriétés » : la valeur va d'un réactif vers un produit. [PropertyTransfer.targetProduct]
+     * désigne le produit visé (1 = produit principal, 2.. = produits des lignes de réaction) ;
+     * -1 garde le produit de la ligne.
+     */
     private fun applyPropertyTransfer(
-        simulator: Simulator, transfer: PropertyTransfer, property: String, productCell: Int, productGrain: Grain
+        simulator: Simulator, transfer: PropertyTransfer, property: String, productCell: Int,
+        productGrain: Grain, productCells: IntArray = IntArray(0)
     ) {
         if (property == AGE_PROPERTY) return
         val reactiveCell = cellOf(transfer.sourceReactive)
         if (reactiveCell < 0) return
-        // le sens de la ligne décide qui, du produit ou du réactif, donne la valeur
-        val sourceCell = if (transfer.source == TransferSide.PRODUCT) productCell else reactiveCell
-        val destinationCell = if (transfer.source == TransferSide.PRODUCT) reactiveCell else productCell
-        if (sourceCell < 0 || destinationCell < 0) return
+        // le produit visé peut être celui d'une autre ligne : product(1), product(2)…
+        val destinationCell = if (transfer.targetProduct >= 1)
+            productCells.getOrElse(transfer.targetProduct - 1) { -1 } else productCell
+        if (destinationCell < 0) return
+        val destinationGrain = if (destinationCell == productCell) productGrain
+        else simulator.model.grainForId(simulator.agents[destinationCell]) ?: return
+        // la valeur va toujours du réactif vers le produit
+        val sourceCell = reactiveCell
         val sourceGrain = simulator.model.grainForId(simulator.agents[sourceCell]) ?: return
         val sourceProperty = sourceGrain.property(property) ?: return
-        val productProperty = productGrain.property(property) ?: return
+        val productProperty = destinationGrain.property(property) ?: return
         // deux types différents ne partagent pas la valeur : l'opération est ignorée
         if (sourceProperty.type != productProperty.type) return
         val from = simulator.propertyValue(sourceCell, property) ?: return
@@ -173,14 +190,16 @@ class ApplicableBehavior(
         }
     }
 
-
     fun apply(simulator: Simulator) {
+        // produit 1 = la case du comportement, produits 2.. = les cases des lignes de réaction :
+        // c'est la numérotation de product(n) dans les formules
+        val productCells = intArrayOf(index) + usedNeighbours.map { it.index }.toIntArray()
         // applies main reaction
         simulator.transform(
             index, index, behaviour.mainProductId,
             ageForTransfers(simulator, behaviour.transfers, behaviour.sourceReactive, behaviour.mainProductId)
         )
-        applyPropertyTransfers(simulator, behaviour.transfers, index, behaviour.mainProductId)
+        applyPropertyTransfers(simulator, behaviour.transfers, index, behaviour.mainProductId, productCells)
 
         // applies other reaction: each reaction line is paired with the neighbour it selected.
         //
@@ -205,7 +224,7 @@ class ApplicableBehavior(
         pairs.forEach { (reaction, reactive) ->
             val newAge = ageForTransfers(simulator, reaction.transfers, reaction.sourceReactive, reaction.productId)
             simulator.transform(reactive.index, reactive.index, reaction.productId, newAge)
-            applyPropertyTransfers(simulator, reaction.transfers, reactive.index, reaction.productId)
+            applyPropertyTransfers(simulator, reaction.transfers, reactive.index, reaction.productId, productCells)
         }
 
         // applies actions (agent production/destruction/movement and field modifications)

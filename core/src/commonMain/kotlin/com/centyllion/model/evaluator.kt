@@ -79,11 +79,21 @@ class NetbioDynEvaluator(
     /** Names of variables provided by this evaluator (in addition to [variables]) */
     private val dynamicVariables = setOf("step", "x", "y", "z", "current", "B", "M", "E")
 
+    /** Codes en lettres des tests d'état et des parois (type, côté). */
+    private val codeLetters = setOf("B", "M", "E", "F", "L", "R", "U", "D", "N", "T")
+
     override fun hasFunction(name: String): Boolean =
         stateTestFunctions.contains(name) || dynamicFunctions.contains(name) || super.hasFunction(name)
 
+    /**
+     * Les codes des tests d'état et des parois sont des lettres, pas des variables : `B`/`M`/`E`/`F`
+     * pour le type, `L`/`R`/`U`/`D` pour la paroi. L'analyse les accepte là où les tests d'état
+     * sont permis, sinon `GetBoundaryType(F, 0, L)` serait refusé comme une variable inconnue.
+     */
     override fun hasVariable(name: String): Boolean =
-        dynamicVariables.contains(name) || super.hasVariable(name)
+        dynamicVariables.contains(name) ||
+            (stateTestsAllowed && name in codeLetters) ||
+            super.hasVariable(name)
 
     override fun variable(name: String): Value = when (name) {
         "step" -> step

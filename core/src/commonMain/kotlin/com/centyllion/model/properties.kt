@@ -79,6 +79,18 @@ fun combinePropertyValues(from: PropertyValue, to: PropertyValue, add: Boolean):
 }
 
 /** Valeur typée d'une propriété : valeur par défaut, et plus tard valeur lue ou écrite. */
+/**
+ * Valeur numérique d'une propriété, pour une somme sur tous les agents : un booléen compte 1 ou 0,
+ * un vecteur sa première composante ; un texte n'est pas sommable et donne null.
+ */
+fun PropertyValue.numberOrNull(): Double? = when (this) {
+    is PropertyValue.Real -> value
+    is PropertyValue.Integer -> value.toDouble()
+    is PropertyValue.Bool -> if (value) 1.0 else 0.0
+    is PropertyValue.Vector -> x
+    is PropertyValue.Text -> null
+}
+
 sealed class PropertyValue {
 
     data class Integer(val value: Int) : PropertyValue()
@@ -150,10 +162,16 @@ data class PropertyTransfer(
     val operation: PropertyOperation = PropertyOperation.COPY,
     val sourceReactive: Int = 1,
     /**
-     * Côté d'où vient la valeur : [TransferSide.REACTIVE] (défaut, la destination est le produit)
-     * ou [TransferSide.PRODUCT] (la destination est le réactif).
+     * Ancienne direction « depuis le produit ». Elle n'est plus écrite : la valeur va toujours
+     * du réactif vers le produit. Conservée pour relire les fichiers existants.
      */
-    val source: TransferSide = TransferSide.REACTIVE
+    @Deprecated("la valeur va toujours du réactif vers le produit")
+    val source: TransferSide = TransferSide.REACTIVE,
+    /**
+     * Produit visé, dans la numérotation de `product(n)` : 1 = produit principal, 2 à M+1 =
+     * produits des lignes de réaction. `-1` garde le produit de la ligne (cas par défaut).
+     */
+    val targetProduct: Int = -1
 )
 
 /** Identifiant du type d'agent du réactif [index] (1 = agent principal, 2 à N+1 = voisins). */

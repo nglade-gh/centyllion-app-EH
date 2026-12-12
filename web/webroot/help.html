@@ -932,6 +932,84 @@ Actions           : Remove(0,0,0), Remove(1,-1,0), Add(0,0,0)</code></pre>
   </p>
 </section>
 
+<section id="where">
+  <h2>4.6 Où chaque fonction peut s'écrire</h2>
+  <p>
+    Le langage n'a qu'un jeu d'opérateurs et de fonctions mathématiques, disponibles partout. Les
+    autres fonctions, en revanche, dépendent du <strong>contexte</strong> : une case (prédicat et
+    actions d'un comportement), aucune case mais toute la grille (condition d'un modificateur),
+    ou un champ (sa formule). Ce tableau dit, pour chaque famille, où elle s'écrit et où elle est
+    refusée.
+  </p>
+  <table>
+    <tr>
+      <th>Fonction ou famille</th>
+      <th>Prédicat de comportement</th>
+      <th>Actions de comportement</th>
+      <th>Condition de modificateur</th>
+      <th>Actions de modificateur</th>
+      <th>Formule de champ</th>
+    </tr>
+    <tr>
+      <td>Opérateurs et fonctions mathématiques (<code>abs</code>, <code>min</code>, <code>sqrt</code>, <code>sin</code>…)</td>
+      <td>oui</td><td>oui</td><td>oui</td><td>oui</td><td>oui</td>
+    </tr>
+    <tr>
+      <td><code>step</code></td>
+      <td>oui</td><td>oui</td><td>oui</td><td>oui</td><td>oui</td>
+    </tr>
+    <tr>
+      <td><code>x</code>, <code>y</code>, <code>z</code>, <code>current</code></td>
+      <td><code>x, y, z</code></td><td>oui</td><td>non (pas de case)</td><td>non</td><td>oui</td>
+    </tr>
+    <tr>
+      <td><code>count(id)</code>, <code>count({ids})</code>, <code>countEmpty()</code></td>
+      <td>oui</td><td>oui (arguments)</td><td>non</td><td>non</td><td>oui</td>
+    </tr>
+    <tr>
+      <td><code>onAgent</code>, <code>hasAnyOf</code>, <code>hasAllOf</code>, <code>hasOnly</code>, <code>hasExactly</code></td>
+      <td>oui</td><td>oui (arguments)</td><td>non</td><td>non</td><td>oui</td>
+    </tr>
+    <tr>
+      <td><code>field(id)</code>, <code>field(id, dx, dy)</code></td>
+      <td>oui</td><td>oui (arguments)</td><td>non</td><td>non</td><td>oui</td>
+    </tr>
+    <tr>
+      <td><code>field(id, x, y)</code>, <code>count(id, x, y)</code>, <code>agent(x, y)</code>, <code>ageAt(x, y)</code></td>
+      <td>oui (coordonnées absolues)</td><td>oui (arguments)</td><td>oui</td><td>oui (arguments)</td><td>oui</td>
+    </tr>
+    <tr>
+      <td><code>age(n)</code>, <code>age(dx, dy)</code>, <code>get("p", reactive(n))</code>, <code>get("p", dx, dy)</code></td>
+      <td>oui</td><td>oui</td><td>non (pas de réactif)</td><td>non</td><td>non (pas d'agent)</td>
+    </tr>
+    <tr>
+      <td><code>product(n)</code>, <code>created(n)</code></td>
+      <td>non (écriture)</td><td>oui (cible d'écriture)</td><td>non</td><td>non</td><td>non</td>
+    </tr>
+    <tr>
+      <td>Tests d'état <code>IsActive</code> (A/B/F, plus E pour un bloc d'exécution), <code>IsBehaviourActive</code>, <code>IsModifierActive</code>, <code>IsVisible</code>, <code>IsToricSelectionOn</code>, <code>IsOverwritingOn</code>, <code>GetBoundaryType</code>, <code>GetBoundaryValue</code></td>
+      <td>non</td><td>non</td><td>oui</td><td>oui (arguments)</td><td>non</td>
+    </tr>
+    <tr>
+      <td>Actions de case <code>Add</code>, <code>Remove</code>, <code>Move</code>, <code>SetField</code>, <code>AddField</code>, <code>ClearField</code></td>
+      <td>—</td><td>oui</td><td>—</td><td>non (pas de case)</td><td>—</td>
+    </tr>
+    <tr>
+      <td>Actions sur les propriétés <code>set</code>, <code>copy</code>, <code>transfer</code>, <code>add</code>, <code>sub</code></td>
+      <td>—</td><td>oui</td><td>—</td><td>non (pas de case)</td><td>—</td>
+    </tr>
+    <tr>
+      <td>Méta-actions : boucle (<code>Pause</code>, <code>RunOneStep</code>, <code>RunNStep</code>, <code>Rewind</code>, <code>Restart</code>), <code>Capture</code>, formes, <code>Erase</code>, <code>DrawLine</code>, <code>Set</code>, <code>SetBoundary</code>, commandes de grille</td>
+      <td>non</td><td>non</td><td>—</td><td>oui</td><td>—</td>
+    </tr>
+  </table>
+  <p>
+    « oui (arguments) » signifie que la fonction se lit dans un argument d'action, par exemple
+    <code>set("masse", product(1), count(0) * 0.5)</code>, sans pouvoir y écrire. Une fonction
+    refusée l'est par l'analyseur, avec un message qui nomme la fonction et le contexte attendu.
+  </p>
+</section>
+
 <section id="exemples-complets">
   <h2>5. Exemples complets</h2>
   <h3 id="exemple-vie">Automate cellulaire : jeu de la vie simplifié</h3>

@@ -33,9 +33,12 @@ class BehaviourEditController(
             mainDirection.context = null to context.grainForId(new.mainReactiveId)?.color
             mainProductController.data = context.grainForId(new.mainProductId)
             sourceReactiveController.data = new.sourceReactive
+            // le comportement courant est transmis : une ligne de réaction ajoutée doit
+            // apparaître aussitôt dans le menu des réactifs sources des lignes déjà ouvertes
             transferRowsController.update(
                 context.grainForId(data.mainProductId)?.indexedProperties ?: emptyList(),
-                data.transfers
+                data.transfers,
+                data
             )
             sourceReactiveController.context = new to context
             reactionsController.data = new.reaction
@@ -412,10 +415,13 @@ class BehaviourEditController(
     )
 
     val mainReactiveController = GrainSelectController(
-        context.grainForId(data.mainReactiveId), context.grains, page, allowNone = true
+        context.grainForId(data.mainReactiveId), context.grains, page, allowNone = true, numberLabel = 1
     ) { _, new, _ -> this.data = this.data.copy(mainReactiveId = new?.id ?: -1) }
 
-    val mainProductController = GrainSelectController(context.grainForId(data.mainProductId), context.grains, page)
+    // le produit principal porte le numéro 1 : c'est celui de product(1)
+    val mainProductController = GrainSelectController(
+        context.grainForId(data.mainProductId), context.grains, page, numberLabel = 1
+    )
     { _, new, _ ->
         this.data = this.data.copy(mainProductId = new?.id ?: -1)
     }
@@ -438,6 +444,8 @@ class BehaviourEditController(
     /** Lignes « Propriétés » du comportement : plusieurs héritages possibles. */
     val transferRowsController = PropertyTransferRowsController(
         page = page,
+        initialBehaviour = data,
+        model = context,
         initial = data.transfers,
         initialProperties = context.grainForId(data.mainProductId)?.indexedProperties ?: emptyList()
     ) { transfers ->
@@ -457,8 +465,23 @@ class BehaviourEditController(
         readOnly = true
     )
 
-    val sourceHeader = Help(page.i18n("Properties"))
-    val transferHelp = p(page.i18n("The Properties column chooses a property, an operation (copy, transfer, exchange, add, sub) and the source reactive; the destination is the product of the line. The operation applies only when both agents declare the same property with the same type."))
+    /**
+     * En-tête de la colonne « Propriétés » : le titre, puis « provenant de » au-dessus du menu du
+     * réactif source, qui est le troisième contrôle de la ligne.
+     */
+    val sourceHeader = Div(
+        Help(page.i18n("Properties")),
+        p(page.i18n("from"), classes = "has-text-grey is-size-7"),
+        classes = "is-flex is-align-items-center"
+    ).apply {
+        root.style.setProperty("gap", "0.4rem")
+        (root.firstChild as? org.w3c.dom.HTMLElement)?.style?.let { it.flex = "2 1 0" }
+        (root.lastChild as? org.w3c.dom.HTMLElement)?.style?.let {
+            it.flex = "1 1 0"
+            it.whiteSpace = "nowrap"
+        }
+    }
+    val transferHelp = p(page.i18n("Each Properties line chooses a property, an operation (copy, transfer, add, sub) and the reactive the value comes from: it always goes to the product of the line. The operation applies only when both agents declare the same property with the same type."))
 
     val reactionHeader = listOf(
         // Header
@@ -480,7 +503,8 @@ class BehaviourEditController(
                 ReactionRow.column(mainDirection, 1).apply { root.classList.add("has-text-centered") },
                 ReactionRow.column(mainProductController, 2),
                 ReactionRow.column(transferRowsController.container, 3),
-                ReactionRow.column(sourceReactiveController, 4),
+                // plus de liste « réactif » ici : chaque ligne « Propriétés » porte la sienne
+                ReactionRow.column(Div(), 4),
                 ReactionRow.column(addReactionButton, 5).apply { root.classList.add("has-text-right") }
             ),
             size = ColumnSize.Full

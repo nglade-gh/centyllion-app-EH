@@ -13,13 +13,16 @@ import kotlin.properties.Delegates.observable
  * ligne de réaction. Une seule définition : les six colonnes ne peuvent plus glisser les unes par
  * rapport aux autres, et le total fait exactement douze (au-delà, Bulma renvoie la dernière
  * colonne à la ligne suivante — c'était la cause des collisions).
+ *
+ * Les trois premières colonnes sont resserrées (S3, S1, S2) au profit des propriétés (S4), qui
+ * portent trois menus et une croix sur la même ligne.
  */
 object ReactionRow {
     val sizes = listOf(
         ColumnSize.S2,  // réactifs
-        ColumnSize.S2,  // directions : le panneau est étroit ici, « Directions » a besoin de deux
+        ColumnSize.S1,  // directions (en-tête réduit, voir BehaviourEditController)
         ColumnSize.S2,  // produits
-        ColumnSize.S4,  // propriétés : deux menus (pas de menu de sens) + croix
+        ColumnSize.S5,  // propriétés : trois menus + croix, resserrés, tiennent sur une ligne
         ColumnSize.S1,  // réactif source
         ColumnSize.S1   // suppression
     )
@@ -45,7 +48,8 @@ class ReactionEditController(
             sourceReactiveController.data = data.sourceReactive
             transferRowsController.update(
                 context.second.grainForId(data.productId)?.indexedProperties ?: emptyList(),
-                data.transfers
+                data.transfers,
+                context.first
             )
             onUpdate(old, new, this@ReactionEditController)
         }
@@ -82,7 +86,13 @@ class ReactionEditController(
 
     // the reactive column offers "no agent" (empty neighbour), "any agent" and then the grains;
     // the product column below stays a grain list: "any agent" never applies to a product
-    val reactiveController = ReactiveSelectController(data.reactiveId, context.second.grains, page)
+    /** Position de cette ligne : le réactif principal est le 1, la première ligne est le 2. */
+    private val reactiveNumber: Int? =
+        behaviour.reaction.indexOf(reaction).takeIf { it >= 0 }?.plus(2)
+
+    val reactiveController = ReactiveSelectController(
+        data.reactiveId, context.second.grains, page, reactiveNumber = reactiveNumber
+    )
     { _, new, _ ->
         this.data = this.data.copy(reactiveId = new)
     }
@@ -99,10 +109,16 @@ class ReactionEditController(
         context.second.grainForId(data.reactiveId)?.color to
             context.second.grainForId(context.first.mainReactiveId)?.color
 
+    /**
+     * Produit de la ligne. Son numéro est le même que celui du réactif — 1 pour l'agent
+     * principal, 2, 3… pour les lignes de réaction — parce que c'est lui qu'emploient
+     * `product(n)` et la cible d'une copie.
+     */
     val productController = GrainSelectController(
         grain = context.second.grainForId(data.productId),
         grains = context.second.grains,
         page = page,
+        numberLabel = reactiveNumber ?: 1,
         onUpdate =  { _, new, _ ->
             this.data = this.data.copy(productId = new?.id ?: -1)
         }
@@ -127,6 +143,9 @@ class ReactionEditController(
     /** Lignes « Propriétés » de ce produit : plusieurs héritages possibles, comme ailleurs. */
     val transferRowsController = PropertyTransferRowsController(
         page = page,
+        initialBehaviour = behaviour,
+        model = model,
+        ownProduct = (reactiveNumber ?: 2),
         initial = data.transfers,
         initialProperties = context.second.grainForId(data.productId)?.indexedProperties ?: emptyList()
     ) { transfers ->
@@ -148,9 +167,9 @@ class ReactionEditController(
             ReactionRow.column(directionController, 1).apply { root.classList.add("has-text-centered") },
             ReactionRow.column(productController, 2),
             ReactionRow.column(transferRowsController.container, 3),
-            ReactionRow.column(sourceReactiveController, 4),
-            ReactionRow.column(delete, 5).apply { root.classList.add("has-text-right") },
-            multiline = true
+            // plus de liste « réactif » ici : chaque ligne « Propriétés » porte la sienne
+            ReactionRow.column(Div(), 4),
+            ReactionRow.column(delete, 5).apply { root.classList.add("has-text-right") }
         ).apply {
             // Bulma donne aux colonnes une marge verticale négative (−0,5 rem) : la ligne mordait
             // sur le filet séparateur. On la remplace par un vrai espace.
