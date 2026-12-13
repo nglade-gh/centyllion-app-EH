@@ -4,6 +4,7 @@ import bulma.*
 import kotlinx.browser.document
 import org.w3c.dom.HTMLInputElement
 import bulma.extension.Slider
+import bulma.extension.Switch
 import com.centyllion.client.capture.CaptureDestination
 import com.centyllion.client.capture.CaptureFallback
 import com.centyllion.client.capture.CaptureResult
@@ -11,6 +12,8 @@ import com.centyllion.client.capture.WorkFolder
 import com.centyllion.client.journal.JournalPanel
 import com.centyllion.client.page.BulmaPage
 import com.centyllion.client.toggleElementToFullScreen
+import com.centyllion.model.PropertyType
+import com.centyllion.expression.NumericEncoding
 import com.centyllion.model.GrainModel
 import com.centyllion.model.JournalLevel
 import com.centyllion.model.PARALLEL_UPDATE_PLAN
@@ -159,6 +162,110 @@ class SimulationRunController(
 
     // the edit bar (copy / cut / paste / deselect) sits right under the drawing tools, and the
     // journal comes last: it must never cover the grid
+    /** Propriétés déclarées par au moins un type d'agent, pour l'encodage d'affichage. */
+    private fun displayProperties(): List<String> =
+        context.grains.flatMap { grain -> grain.properties.map { it.name } }.distinct().sorted()
+
+    /** Type déclaré de [property], null si aucun type d'agent ne la déclare. */
+    private fun displayPropertyType(property: String?): PropertyType? {
+        if (property == null) return null
+        return context.grains.firstNotNullOfOrNull { grain ->
+            grain.properties.firstOrNull { it.name == property }?.type
+        }
+    }
+
+    private fun chooseDisplayProperty(property: String?) {
+        simulationViewController.displayProperty = property
+        displayPropertyDropdown.text = property ?: page.i18n("None")
+        // la case « Display others » n'a de sens qu'avec une propriété encodée
+        displayOthersField.hidden = property == null
+        // une propriété de texte demande un encodage : la saturation n'encode qu'un nombre
+        val textual = displayPropertyType(property) == PropertyType.STRING
+        encodingControl.hidden = !textual
+        if (textual) chooseDisplayEncoding(NumericEncoding.Length)
+    }
+
+    /** Libellé de l'encodage courant : c'est le texte affiché dans la liste. */
+    private fun encodingLabel(encoding: NumericEncoding): String = page.i18n(
+        when (encoding) {
+            NumericEncoding.Length -> "Text length"
+            NumericEncoding.Prefix -> "Leading number"
+            NumericEncoding.Hash -> "Hash, 0 to 1"
+            NumericEncoding.Parse -> "Whole text"
+        }
+    )
+
+    private fun chooseDisplayEncoding(encoding: NumericEncoding) {
+        simulationViewController.displayEncoding = encoding
+        displayEncodingController.text = encodingLabel(encoding)
+    }
+
+    /**
+     * Encodage d'une propriété de texte, à côté de la liste des propriétés : il n'apparaît que
+     * si la propriété choisie est de type chaîne, et vaut par défaut la longueur du texte.
+     */
+    val displayEncodingController: Dropdown = Dropdown(
+        text = page.i18n("Text length"), icon = Icon("font"), rounded = true
+    ) {
+        displayEncodingController.items = NumericEncoding.entries.map { encoding ->
+            DropdownSimpleItem(encodingLabel(encoding), Icon("font")) { chooseDisplayEncoding(encoding) }
+        }
+    }
+
+    /** Conteneur de la seconde liste : masqué tant que la propriété n'est pas un texte. */
+    val encodingControl: Control = Control(displayEncodingController).apply { hidden = true }
+
+    val displayPropertyDropdown: Dropdown = Dropdown(
+        text = page.i18n("None"), icon = Icon("palette"), rounded = true
+    ) {
+        // la liste est reconstruite à chaque ouverture : le modèle a pu changer
+        this@SimulationRunController.displayPropertyDropdown.items = listOf(
+            DropdownSimpleItem(page.i18n("None"), Icon("times-circle")) { chooseDisplayProperty(null) }
+        ) + displayProperties().map { name ->
+            DropdownSimpleItem(name, Icon("tag")) { chooseDisplayProperty(name) }
+        }
+    }
+
+    val displayOthersSwitch = Switch(
+        page.i18n("Display others"), rounded = true, outlined = true
+    ) { _, checked -> simulationViewController.displayOthers = checked }
+
+    val displayOthersField = BField(displayOthersSwitch).apply { hidden = true }
+
+    /**
+     * Encodage d'affichage, dans un cadre gris : le libellé et sa liste forment un réglage, et
+     * le cadre le dit. Le libellé est centré verticalement sur la liste (il était collé en haut
+     * du champ, donc visiblement décalé vers le haut).
+     */
+    val saturationField = BField(
+        Control(Value(page.i18n("Property"))), Control(displayPropertyDropdown), encodingControl,
+        grouped = true
+    ).apply {
+        // styles en ligne : les règles de .field.is-grouped de Bulma passent au-dessus des
+        // classes utilitaires, et le libellé restait collé en haut de la liste
+        root.style.setProperty("display", "flex")
+        root.style.setProperty("align-items", "center")
+        root.style.setProperty("gap", "0.5rem")
+        (root.querySelector(".label") as? org.w3c.dom.HTMLElement)?.style?.setProperty("margin-bottom", "0")
+        root.style.border = "1px solid #b5b5b5"
+        root.style.borderRadius = "4px"
+        root.style.padding = "0.15rem 0.6rem"
+        root.style.backgroundColor = "rgba(0, 0, 0, 0.03)"
+        root.style.marginLeft = "1rem"
+        root.style.marginBottom = "0"
+    }
+
+    /** Seconde ligne de la barre : l'affichage (encodage, grille, fond) et les boutons de vue. */
+    val displayBar: Level = Level(
+        left = listOf(
+            saturationField,
+            displayOthersField
+        ),
+        right = listOf(
+            BField(Control(resetOrbitButton), Control(fullscreenButton), grouped = true)
+        )
+    )
+
     /**
      * Cadre **vert** autour de la simulation seule : la barre de lecture et la grille. Il s'arrête
      * sous la grille — le cadre rouge de l'édition et le journal restent dehors.
@@ -190,7 +297,7 @@ class SimulationRunController(
     }
 
     val simulationFrame = Div(
-        simulationFrameTitle, runBar, simulationViewController.gridView
+        simulationFrameTitle, runBar, displayBar, simulationViewController.gridView
     ).apply {
         root.style.setProperty("border", "2px solid #2f9e44")
         root.style.setProperty("border-radius", "6px")

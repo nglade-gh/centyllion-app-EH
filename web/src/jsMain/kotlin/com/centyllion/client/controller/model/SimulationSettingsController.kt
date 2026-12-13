@@ -1,6 +1,7 @@
 package com.centyllion.client.controller.model
 
 import bulma.*
+import bulma.extension.Slider
 import bulma.extension.Switch
 import com.centyllion.client.controller.utils.EditableStringController
 import com.centyllion.client.controller.utils.editorBox
@@ -262,6 +263,33 @@ class SimulationSettingsController (
     }
 
 
+    /** Valeur affichée à deux décimales au plus (String.format n'existe pas en Kotlin/JS). */
+    private fun saturationLabel(): String =
+        ((data.saturationMin * 100).toInt() / 100.0).toString()
+
+    /**
+     * Saturation minimale de l'encodage d'une propriété dans l'affichage (0 à 0,9) : borne basse
+     * de la palette, la valeur minimale de la propriété prenant cette saturation et la maximale 1.
+     */
+    val saturationController = Slider(
+        saturationLabel(), "0", "0.9", "0.05",
+        color = ElementColor.Info, circle = true
+    ) { _, value ->
+        value.toDoubleOrNull()?.let { data = data.copy(saturationMin = it) }
+    }.apply { root.style.width = "160px" }
+
+    /** Saturation saisissable au clavier, à côté du curseur : même valeur, bornée 0 à 0,9. */
+    val saturationInput: Input = Input(saturationLabel(), rounded = true, columns = 4).apply {
+        root.addEventListener("input", { event ->
+            val typed = (event.target as? HTMLInputElement)?.value?.replace(',', '.')?.toDoubleOrNull()
+            if (typed != null) {
+                val clamped = typed.coerceIn(0.0, 0.9)
+                data = data.copy(saturationMin = clamped)
+                saturationController.value = clamped.toString()
+            }
+        })
+    }
+
     val colorController = ColorSelectController(data.backgroundColor ?: "Grey") { _, new, _ ->
         data = data.copy(backgroundColor = if (new.isBlank()) null else new.trim())
     }
@@ -298,6 +326,10 @@ class SimulationSettingsController (
             Div(presetRadio, customRadio).apply { root.classList.add("field") },
             Div(Label(page.i18n("Width")), widthStepper.container).apply { root.classList.add("field") },
             Div(Label(page.i18n("Height")), heightStepper.container).apply { root.classList.add("field") },
+            Field(
+                Label(page.i18n("Saturation min")),
+                Control(saturationController), Control(saturationInput)
+            ),
             Field(
                 Label(page.i18n("Background Color")),
                 Control(colorController.container)
@@ -519,6 +551,7 @@ class SimulationSettingsController (
     ).apply { root.style.display = "contents" }
 
     override fun refresh() {
+        saturationController.value = saturationLabel()
         colorController.refresh()
         gridTextureUrlController.refresh()
         // the two inputs only matter in custom mode, and a preset cannot be picked then
