@@ -752,8 +752,8 @@ object French: Locale {
             "Désactive le modificateur de simulation id, par exemple %0."
         "In the Actions field of the same modifier, write the two meta-actions, one per line:" ->
             "Dans le champ Actions du même modificateur, écrivez les deux méta-actions, une par ligne :"
-        "Set(M, 0, OFF) switches off the modifier 0 — this one — for the rest of the run. The type says what the switch acts on: M a modifier, B a behaviour, E an execution block, F a field. The old Use(id) and Unuse(id) still write the same thing for a modifier." ->
-            "Set(M, 0, OFF) éteint le modificateur 0 — celui-ci — pour le reste de l'exécution. Le type dit sur quoi porte l'interrupteur : M un modificateur, B un comportement, E un bloc d'exécution, F un champ. Les anciennes formes Use(id) et Unuse(id) écrivent encore la même chose pour un modificateur."
+        "Set(M, 0, OFF) switches off the modifier 0 — this one — for the rest of the run. The type says what the switch acts on: M a modifier, B a behaviour, E an execution block, F a field." ->
+            "Set(M, 0, OFF) éteint le modificateur 0 — celui-ci — pour le reste de l'exécution. Le type dit sur quoi porte l'interrupteur : M un modificateur, B un comportement, E un bloc d'exécution, F un champ."
         "1 when the behaviour id is active, 0 when it is inactive: usable in the condition and in the arguments, for instance %0." ->
             "Vaut 1 quand le comportement id est actif, 0 quand il est inactif : utilisable dans la condition et dans les arguments, par exemple %0."
         "1 when the behaviour id is active, 0 when it is inactive" ->
@@ -780,8 +780,8 @@ object French: Locale {
             "Les tests dont le nom commence par Is (IsActive, IsToricSelectionOn, IsVisible…) testent l'état de la simulation : ils s'écrivent dans la Condition du modificateur, jamais ici. Une formule d'actions qui en appelle un est refusée."
         "The type comes first: B for a behaviour, M for a simulation modifier, E for an execution block and F for a field — IsActive(B, 2), IsActive(M, 0), IsActive(E, 1), IsActive(F, 0). The old IsBehaviourActive(id) and IsModifierActive(id) are still accepted but obsolete." ->
             "Le type s'écrit en premier : B pour un comportement, M pour un modificateur de simulation, E pour un bloc d'exécution et F pour un champ — IsActive(B, 2), IsActive(M, 0), IsActive(E, 1), IsActive(F, 0). Les anciens IsBehaviourActive(id) et IsModifierActive(id) restent acceptés mais sont obsolètes."
-        "The type of IsActive is written B for a behaviour, M for a simulation modifier, E for an execution block and F for a field. Use(id) and Unuse(id) are the old spellings of Activate(id, M) and Inactivate(id, M): they are still accepted but obsolete." ->
-            "Le type de IsActive s'écrit B pour un comportement, M pour un modificateur de simulation, E pour un bloc d'exécution et F pour un champ. Use(id) et Unuse(id) sont les anciennes écritures de Activate(id, M) et Inactivate(id, M) : elles restent acceptées mais sont obsolètes."
+        "The type of IsActive is written B for a behaviour, M for a simulation modifier, E for an execution block and F for a field." ->
+            "Le type de IsActive s'écrit B pour un comportement, M pour un modificateur de simulation, E pour un bloc d'exécution et F pour un champ."
         "Makes the agents of type id visible again in the simulation view, like the Show ? switch of the explorer, for instance %0." ->
             "Rend à nouveau visibles les agents de type id dans la vue de simulation, comme l'interrupteur Show ? de l'explorateur, par exemple %0."
         "Hides the agents of type id in the simulation view, without touching the simulation, for instance %0." ->

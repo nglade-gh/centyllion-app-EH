@@ -42,7 +42,7 @@ class ModifierDisplayController(
 
     /**
      * On/Off switch of the modifier. It carries the data attribute the run loop uses to
-     * synchronise the switches with the run time activation (Activate/Inactivate, M).
+     * synchronise the switches with the run time activation (Set(B, id, ON|OFF), M).
      */
     private val enabledSwitch = Switch(
         text = "", checked = modifier.enabled, size = Size.Small

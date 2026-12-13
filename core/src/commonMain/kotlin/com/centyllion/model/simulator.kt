@@ -488,7 +488,7 @@ class Simulator(
     fun isGrainVisible(grainId: Int): Boolean = grainId !in hiddenGrains
 
     /**
-     * Ids of the fields inactivated at run time by `Inactivate(id, F)`, empty by default: every
+     * Ids of the fields inactivated at run time by `Set(F, id, OFF)`, empty by default: every
      * field is active. An inactive field is frozen — no production, no diffusion, no decay — and
      * keeps the values it had when it was inactivated.
      */
@@ -506,7 +506,7 @@ class Simulator(
         hiddenGrains = if (hidden) hiddenGrains + grainId else hiddenGrains - grainId
     }
 
-    /** Activation state at run time, initialised from the model and changed by Activate/Inactivate. */
+    /** Activation state at run time, initialised from the model and changed by Set(B, id, ON|OFF). */
     private val runtimeEnabled: BooleanArray by lazy { BooleanArray(allBehaviours.size) { allBehaviours[it].enabled } }
 
     /** Activation state at the start of the run, restored by [reset] (rewind). */
@@ -516,7 +516,7 @@ class Simulator(
     private fun activationSnapshot(): BooleanArray =
         initialEnabled ?: runtimeEnabled.copyOf().also { initialEnabled = it }
 
-    /** Run time activation of the simulation modifiers, changed by Use(id) / Unuse(id). */
+    /** Run time activation of the simulation modifiers, changed by Set(M, id, ON|OFF). */
     private val runtimeModifierEnabled: BooleanArray by lazy {
         BooleanArray(model.modifiers.size) { model.modifiers[it].enabled }
     }
@@ -532,7 +532,7 @@ class Simulator(
         return index < 0 || runtimeModifierEnabled[index]
     }
 
-    /** Run time activation of the execution blocks, changed by Activate(id, E) / Inactivate(id, E). */
+    /** Run time activation of the execution blocks, changed by Set(E, id, ON|OFF). */
     private val runtimeBlockEnabled: BooleanArray by lazy {
         BooleanArray(model.executionBlocks.size) { model.executionBlocks[it].enabled }
     }
@@ -590,7 +590,7 @@ class Simulator(
     var modifiersChanged: Boolean = false
         private set
 
-    /** True when Activate/Inactivate changed the runtime state since the last check. */
+    /** True when Set(B, id, ON|OFF) changed the runtime state since the last check. */
     var activationChanged: Boolean = false
         private set
 
@@ -863,7 +863,7 @@ class Simulator(
 
     /** Executes one step and returns the applied behaviours and the dead indexes. */
     fun oneStep(): Pair<Collection<ApplicableBehavior>, Collection<Int>> {
-        // the rewind state must be captured before any Activate/Inactivate/Use runs
+        // the rewind state must be captured before any Set(B|M, id, ON|OFF) runs
         activationSnapshot()
         modifierSnapshot()
         blockSnapshot()
@@ -1625,7 +1625,7 @@ class Simulator(
         try {
             for (modifierIndex in modifiers.indices) {
                 val modifier = modifiers[modifierIndex]
-                // Use(id) / Unuse(id) drive this state; the model gives the initial value
+                // Set(M, id, ON|OFF) drives this state; the model gives the initial value
                 val runtimeIndex = model.modifiers.indexOfFirst { it.uuid == modifier.uuid }
                 if (runtimeIndex >= 0 && runtimeIndex < runtimeModifierEnabled.size &&
                     !runtimeModifierEnabled[runtimeIndex]

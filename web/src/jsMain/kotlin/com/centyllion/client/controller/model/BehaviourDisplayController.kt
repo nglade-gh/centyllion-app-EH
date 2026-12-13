@@ -73,7 +73,7 @@ class BehaviourDisplayController(val page: BulmaPage, behaviour: Behaviour, mode
 
     /**
      * On/Off switch of the behaviour, in the explorer. It carries the data attribute the run
-     * loop uses to synchronise the switches with the run time activation (Activate/Inactivate).
+     * loop uses to synchronise the switches with the run time activation (Set(B, id, ON|OFF)).
      */
     private val enabledSwitch = Switch(
         text = "", checked = behaviour.enabled, size = Size.Small
