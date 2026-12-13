@@ -45,7 +45,7 @@ class NetbioDynEvaluator(
 
     /** Names of functions provided by this evaluator (in addition to [functions]) */
     private val dynamicFunctions = setOf(
-        "agent", "field", "count", "countEmpty", "age", "ageAt", "onAgent", "get"
+        "agent", "field", "count", "countEmpty", "age", "ageAt", "onAgent", "get", "measure"
     ) + neighbourSetFunctions
 
     /**
@@ -191,6 +191,7 @@ class NetbioDynEvaluator(
             }
         }
         "get" -> getProperty(args)
+        "measure" -> measureValue(args)
         "reactive", "product", "created" -> throw EvaluationException(
             "$name(n) is an address: write it inside get, set, copy, transfer, add or sub"
         )
@@ -346,6 +347,32 @@ class NetbioDynEvaluator(
      * ou F (champ), `Boundary` vaut L, R, U ou D. L'identifiant est obligatoire : il dit de quel
      * élément de la famille on lit la paroi.
      */
+    /**
+     * `measure(0, "proies")` : valeur d'une propriété de mesure sur l'état **courant**.
+     *
+     * Essai : la valeur est calculée au moment de l'appel, sans échantillonnage ni décalage d'un
+     * pas. La conception (`MESURES.md` §8) prévoit un échantillon en fin de pas, donc un pas de
+     * retard ; c'est ce qu'il faudra brancher ensuite, quand la structure sera arrêtée.
+     */
+    private fun measureValue(args: List<Value>): Value {
+        if (args.size != 2) throw EvaluationException(
+            "measure expects a measure id and a property name, measure(0, \"proies\")"
+        )
+        val sim = simulator ?: return Value.Zero
+        val id = when (val first = args[0]) {
+            is IntegerValue -> first.value
+            is StringValue -> sim.model.measures.firstOrNull { it.name == first.value }?.id ?: return Value.Zero
+            else -> throw EvaluationException("measure: the first argument is an id or a name")
+        }
+        val property = when (val second = args[1]) {
+            is StringValue -> second.value
+            else -> throw EvaluationException("measure: the second argument is a property name, in quotes")
+        }
+        val measure = sim.model.measures.firstOrNull { it.id == id } ?: return Value.Zero
+        val value = measure.value(sim, property) ?: return Value.Zero
+        return value.toFloat().v
+    }
+
     private fun getProperty(args: List<Value>): Value {
         if (args.size !in 1..3) throw EvaluationException(
             "get expects a property (get(\"poids\") : the current cell), a reactive " +
