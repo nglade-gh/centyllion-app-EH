@@ -318,79 +318,96 @@ class ModelController(
 
     var selected: ModelElement? by observable(null) { _, oldSelection, newSelection ->
         if (oldSelection != newSelection) {
-            editorController = when (newSelection) {
-                is Field -> FieldEditController(newSelection, data.model, page) { _, new, _ ->
-                    // the editor owns its fields, not the identifier: start again from the
-                    // instance really present in the model instead of overwriting it
-                    val current = data.model.fields.firstOrNull { it.uuid == new.uuid }
-                    if (current != null) data = data.updateField(current, new.copy(id = current.id))
-                }
-
-                is Grain -> GrainEditController(newSelection, data.model, page, expertMode) { _, new, _ ->
-                    val current = data.model.grains.firstOrNull { it.uuid == new.uuid }
-                    if (current != null) data = data.updateGrain(current, new.copy(id = current.id))
-                }
-
-                is Behaviour -> BehaviourEditController(newSelection, data.model, page, expertMode) { _, new, _ ->
-                    // the identifier belongs to the model; the editor now owns the activation
-                    // switch too, like the block and modifier editors. The block that owns the
-                    // behaviour holds its own copy: both are updated together.
-                    val current = data.model.behaviours.firstOrNull { it.uuid == new.uuid }
-                    if (current != null) {
-                        data = data.copy(
-                            model = data.model.updateBehaviourEverywhere(
-                                current, new.copy(id = current.id)
-                            )
-                        )
-                        syncActivationSwitch("data-behaviour-id", current.id, new.enabled)
+            editorController = try {
+                when (newSelection) {
+                    is Field -> FieldEditController(newSelection, data.model, page) { _, new, _ ->
+                        // the editor owns its fields, not the identifier: start again from the
+                        // instance really present in the model instead of overwriting it
+                        val current = data.model.fields.firstOrNull { it.uuid == new.uuid }
+                        if (current != null) data = data.updateField(current, new.copy(id = current.id))
                     }
-                }.also { controller ->
-                    controller.onEnabledChange = { enabled ->
-                        val current = data.model.behaviours.firstOrNull { it.uuid == controller.data.uuid }
+
+                    is Grain -> GrainEditController(newSelection, data.model, page, expertMode) { _, new, _ ->
+                        val current = data.model.grains.firstOrNull { it.uuid == new.uuid }
+                        if (current != null) data = data.updateGrain(current, new.copy(id = current.id))
+                    }
+
+                    is Behaviour -> BehaviourEditController(newSelection, data.model, page, expertMode) { _, new, _ ->
+                        // the identifier belongs to the model; the editor now owns the activation
+                        // switch too, like the block and modifier editors. The block that owns the
+                        // behaviour holds its own copy: both are updated together.
+                        val current = data.model.behaviours.firstOrNull { it.uuid == new.uuid }
                         if (current != null) {
                             data = data.copy(
                                 model = data.model.updateBehaviourEverywhere(
-                                    current, current.copy(enabled = enabled)
+                                    current, new.copy(id = current.id)
                                 )
                             )
-                            syncActivationSwitch("data-behaviour-id", current.id, enabled)
+                            syncActivationSwitch("data-behaviour-id", current.id, new.enabled)
+                        }
+                    }.also { controller ->
+                        controller.onEnabledChange = { enabled ->
+                            val current = data.model.behaviours.firstOrNull { it.uuid == controller.data.uuid }
+                            if (current != null) {
+                                data = data.copy(
+                                    model = data.model.updateBehaviourEverywhere(
+                                        current, current.copy(enabled = enabled)
+                                    )
+                                )
+                                syncActivationSwitch("data-behaviour-id", current.id, enabled)
+                            }
                         }
                     }
-                }
 
-                is SimulationModifier -> ModifierEditController(newSelection, data.model, page) { _, new, _ ->
-                    // the identifier belongs to the model, the activation does not: the switch of
-                    // the editor is the one the user means when they say "inactive"
-                    val current = data.model.modifiers.firstOrNull { it.uuid == new.uuid }
-                    val merged = if (current != null) new.copy(id = current.id) else new
-                    data = data.copy(
-                        model = data.model.updateModifierEverywhere(current ?: new, merged)
+                    is SimulationModifier -> ModifierEditController(newSelection, data.model, page) { _, new, _ ->
+                        // the identifier belongs to the model, the activation does not: the switch of
+                        // the editor is the one the user means when they say "inactive"
+                        val current = data.model.modifiers.firstOrNull { it.uuid == new.uuid }
+                        val merged = if (current != null) new.copy(id = current.id) else new
+                        data = data.copy(
+                            model = data.model.updateModifierEverywhere(current ?: new, merged)
+                        )
+                        syncActivationSwitch("data-modifier-id", merged.id, merged.enabled)
+                        // validating a condition or an action must not close the editor: if the
+                        // model change dropped the selection, put the modifier back
+                        val kept = data.model.modifiers.firstOrNull { it.uuid == new.uuid }
+                        if (kept != null && selected?.uuid != kept.uuid) selected = kept
+                    }
+
+                    is ExecutionBlock -> ExecutionBlockEditController(newSelection, data.model, page,
+                        onUpdate = { old, new, _ ->
+                            // the identifier belongs to the model, the editor never writes it back;
+                            // every block edit reconciles the flat lists of the model
+                            val current = data.model.executionBlocks.firstOrNull { it.uuid == new.uuid }
+                            if (current != null) {
+                                data = data.copy(model = data.model.updateBlock(current, new.copy(id = current.id)))
+                                syncActivationSwitch("data-block-id", current.id, new.enabled)
+                            }
+                        },
+                        onEditElement = { element -> selected = element },
+                        onNewBehaviour = { data.model.newBehaviour(page.i18n("Behaviour")) },
+                        onNewModifier = { data.model.newModifier(page.i18n("Modifier")) },
+                        onDuplicateBehaviour = { data.model.duplicateBehaviour(it) },
+                        onDuplicateModifier = { data.model.duplicateModifier(it) }
                     )
-                    syncActivationSwitch("data-modifier-id", merged.id, merged.enabled)
-                    // validating a condition or an action must not close the editor: if the
-                    // model change dropped the selection, put the modifier back
-                    val kept = data.model.modifiers.firstOrNull { it.uuid == new.uuid }
-                    if (kept != null && selected?.uuid != kept.uuid) selected = kept
+
+                    else -> null
                 }
-
-                is ExecutionBlock -> ExecutionBlockEditController(newSelection, data.model, page,
-                    onUpdate = { old, new, _ ->
-                        // the identifier belongs to the model, the editor never writes it back;
-                        // every block edit reconciles the flat lists of the model
-                        val current = data.model.executionBlocks.firstOrNull { it.uuid == new.uuid }
-                        if (current != null) {
-                            data = data.copy(model = data.model.updateBlock(current, new.copy(id = current.id)))
-                            syncActivationSwitch("data-block-id", current.id, new.enabled)
-                        }
-                    },
-                    onEditElement = { element -> selected = element },
-                    onNewBehaviour = { data.model.newBehaviour(page.i18n("Behaviour")) },
-                    onNewModifier = { data.model.newModifier(page.i18n("Modifier")) },
-                    onDuplicateBehaviour = { data.model.duplicateBehaviour(it) },
-                    onDuplicateModifier = { data.model.duplicateModifier(it) }
+            } catch (e: Throwable) {
+                // Un éditeur qui échoue à se construire laissait la page Modèle vide et
+                // l'élément impossible à sélectionner : l'erreur est visible et un panneau
+                // de remplacement s'affiche à la place de l'éditeur.
+                val message = e.message ?: e.toString()
+                console.error(
+                    "éditeur " + (newSelection?.name ?: "?") + " : " + message + " || " +
+                        ((e.asDynamic().stack as? String) ?: "sans pile")
                 )
-
-                else -> null
+                editorColumn.body = listOf(
+                    SubTitle(page.i18n("Editor unavailable: %0", message)).apply {
+                        root.classList.add("has-text-centered", "has-text-danger")
+                    }
+                )
+                return@observable
             }
             editorController?.root?.classList?.add("animated", "fadeIn", "faster")
             editorController?.readOnly = this.readOnly
