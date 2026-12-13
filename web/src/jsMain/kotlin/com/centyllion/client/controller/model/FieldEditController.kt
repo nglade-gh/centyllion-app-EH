@@ -123,6 +123,13 @@ class FieldEditController (
     )
 
     fun helpBody() = listOf(
+        helpLine("get(\"masse\")", "Value of a property of the agent on the current cell"),
+        helpLine("n is the reactive number", "In get, set, copy, transfer, add and sub, n is the reactive number: 1 is the main agent, 2 and more are the neighbours of the reaction — the very number the reactive lists write in brackets, as in Predateur [2]"),
+        helpLine("get(\"masse\", 2)", "Value of the property on reactive 2"),
+        helpLine("get(\"masse\", dx, dy)", "Value of a property of the agent at that offset (dx and dy are -1, 0 or 1)"),
+        helpLine("age(n)", "Age of a reactive: 1 is the main agent, 2 and more are the neighbours"),
+        helpLine("ageAt(dx, dy)", "Age of the agent at that offset"),
+        helpLine("countEmpty()", "Number of empty cells among the eight neighbours"),
         helpLine("count(grainId)", "Number of neighbour agents with the given id (8 adjacent cells)"),
         helpLine("field(id)", "Value of field id at the current cell"),
         helpLine("field(id, dx, dy)", "Value of field id at offset (dx, dy) from the current cell (e.g. 1, 0 = east neighbour)"),
@@ -136,9 +143,46 @@ class FieldEditController (
         helpLine("{0,1,3}", "Agent type list, e.g. {0,1,3}: accepted only as the argument of the four set predicates. The empty list {} is refused and so is an unknown id. At most 30 types (ids 0 to 29)."),
     )
 
+    val propertyActionsTable = Table(
+        body = listOf(
+            helpLine("copy(\"masse\", reactive(2), product(1))", "Product 1 receives the value of reactive 2"),
+            helpLine("set(\"masse\", product(1), 5)", "Writes 5 on product 1; created(1) is the first agent added by Add"),
+            helpLine("transfer(\"masse\", reactive(2), product(1))", "Same, and reactive 2 goes back to its default value"),
+            helpLine("add(\"masse\", reactive(2), product(1)) / sub(…)", "Product 1 receives its value plus, or minus, the value of reactive 2"),
+            helpLine("Reading and writing are separate", "get reads reactives only (get(\"masse\", reactive(2))); set, copy, transfer, add and sub write products only (product(1)) or an agent created by Add (created(1)). Writing on a reactive or reading a product is refused."),
+            helpLine("copy(\"masse\", dx1, dy1, dx2, dy2)", "Same actions with offsets instead of reactives: from (dx1, dy1) to (dx2, dy2)"),
+            helpLine("Actions are separated by ;", "Actions of a behaviour are written on one line, separated by a semicolon: Add(0, 1, 0); set(\"masse\", 1, 2)"),
+        ),
+        fullWidth = true, striped = true
+    )
+
+    val metaActionsTable = Table(
+        body = listOf(
+            helpLine("Set(B|M|E|F, id, ON|OFF)", "Switches a behaviour, a modifier, an execution block or a field on or off (simulation modifier only)"),
+            helpLine("SetBoundary(ObjectType, [id,] Boundary, Mode[, valeur])", "Changes a wall during the run. ObjectType: A agent, B behaviour, E block, F field; Boundary: L, R, U, D; Mode: N closed, T toric, D Dirichlet (fields, followed by the imposed value). Without an identifier the wall applies to every element of the family — not to element 0"),
+            helpLine("GetBoundaryType(ObjectType, id, Boundary)", "0 closed, 1 toric, 2 Dirichlet — state test, modifier condition only"),
+            helpLine("GetBoundaryValue(Boundary, id)", "Imposed value of that wall of a field, 0 when the wall is not of Dirichlet"),
+            helpLine("IsActive(B|M|F, id)", "1 when that behaviour, modifier or field is active"),
+            helpLine("IsVisible(id), IsToricSelectionOn(), IsOverwritingOn()", "State tests of the view"),
+            helpLine("Pause(), Pause(t), RunOneStep, RunNStep(n), Rewind, Restart", "Control of the run"),
+            helpLine("Capture(), AddRect, AddCircle, EraseRect, EraseCircle, DrawLine", "Capture and drawing on the grid"),
+            helpLine("Select, Cut, Copy, Paste, Unselect, Hide, Show", "Selection and clipboard commands of the edition bar"),
+            helpLine("EraseSelection, FlushSelection, PasteAndFlush", "Erases the selection, empties the clipboard, pastes then empties it"),
+            helpLine("Rotate, FlipX, FlipY", "Turns the clipboard by a quarter, flips it"),
+            helpLine("AllowToricSelection, AllowOverwriting", "Sets the two switches « Torique ? » and « Écraser ? » of the bar"),
+        ),
+        fullWidth = true, striped = true
+    )
+
     val functionsTable = Table(body = helpBody(), fullWidth = true, striped = true)
 
     val help = Section(
+        p("Autorise dans une formule de champ : step, x, y, current, count(grainId), count({ids}), field(id), field(id, dx, dy), agent(x, y), ageAt(x, y), onAgent et les quatre predicats d'ensemble, les operateurs et fonctions mathematiques."),
+        p("Interdit ici : get(\"masse\", reactive(n)) et age(n) — il n'y a pas d'agent, donc pas de reactif ; les tests d'etat Is* et GetBoundary* — reserves a la condition d'un modificateur."),
+        SubTitle(page.i18n("Properties and their actions")),
+        propertyActionsTable,
+        SubTitle(page.i18n("Meta-actions (simulation modifiers)")),
+        metaActionsTable,
         SubTitle(page.i18n("Formula Parameters")),
         parametersTable,
         SubTitle(page.i18n("Model functions")),

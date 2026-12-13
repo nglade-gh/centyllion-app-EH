@@ -44,6 +44,8 @@ fun predicateHelpSection(page: BulmaPage): Section {
         p(page.i18n("The tests whose name begins with Is are written here, in the condition of the modifier, and nowhere else: an actions formula refuses them, and so does the condition of a behaviour.")),
         p(page.i18n("The type comes first: B for a behaviour, M for a simulation modifier, E for an execution block and F for a field — IsActive(B, 2), IsActive(M, 0), IsActive(E, 1), IsActive(F, 0). The old IsBehaviourActive(id) and IsModifierActive(id) are still accepted but obsolete.")),
         p(page.i18n("The identifiers are mandatory: GetBoundaryType(ObjectType, id, Boundary) and GetBoundaryValue(Boundary, id) always say which object the wall is read from. The short forms GetBoundaryType(F, L) and GetBoundaryValue(L), which silently read element 0, are no longer accepted: they hid the object under test. In GetBoundaryValue the identifier is always a field id, even when the wall read is that of an agent or of a behaviour.")),
-        p(page.i18n("Coordinates are wrapped around the grid (toroidal). There is no x, y, z variable, no age(n) and no age(dx, dy): those depend on the cell of a behaviour. ageAt(x, y) reads the age of any cell of the grid."))
+        p(page.i18n("Coordinates are wrapped around the grid (toroidal). There is no x, y, z variable, no age(n) and no age(dx, dy): those depend on the cell of a behaviour. ageAt(x, y) reads the age of any cell of the grid.")),
+        p(page.i18n("Only the variables listed above are allowed here.")),
+        p(page.i18n("Refused here: get(\"masse\", reactive(n)) and age(n) — there is no cell, hence no reactive; x, y and z — same reason; countEmpty(), onAgent() and the set predicates hasAnyOf/hasAllOf/hasOnly/hasExactly — they describe a neighbourhood, which only exists around a cell.")),
     )
 }
