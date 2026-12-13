@@ -71,7 +71,45 @@ enum class BoundaryMode(val code: String, val numericCode: Int) {
     }
 }
 
+/** Référence à une propriété d'agent : par son nom (`"poids"`) ou par son identifiant (`1`). */
+sealed class PropertyRef {
+    data class Named(val name: String) : PropertyRef()
+    data class Identified(val id: Int) : PropertyRef()
+}
+
+/** Adresse d'un agent dans une opération de propriété. */
+sealed class PropertyAddress {
+    /** Réactif 1 = agent principal, 2 à N+1 = voisins des réactions (comme `age(n)`). */
+    data class Reactive(val index: Int) : PropertyAddress()
+    /** Produit 1 = produit principal, 2 à M+1 = produits des lignes de réaction. */
+    data class Product(val index: Int) : PropertyAddress()
+    /** Agent créé par les `Add` de cette application, dans l'ordre d'exécution. */
+    data class Created(val index: Int) : PropertyAddress()
+    /** Case au décalage (dx, dy), -1, 0 ou 1, comme `age(dx, dy)` ; (0, 0) incluse. */
+    data class Offset(val dx: Int, val dy: Int) : PropertyAddress()
+}
+
 sealed class Action {
+    /**
+     * Opération sur une propriété d'agent : `copy`, `transfer`, `add`, `sub` (deux
+     * adresses) et `set` (une adresse et une valeur).
+     *
+     * Les adresses sont désignées soit par un réactif, soit par un décalage dans le voisinage ;
+     * la propriété par son nom (`"poids"`) ou par son identifiant (`0` = age, 1 à n).
+     */
+    data class Property(
+        val operation: PropertyOperation,
+        val property: PropertyRef,
+        val from: PropertyAddress,
+        val to: PropertyAddress
+    ) : Action()
+
+    /** `set(propriété, adresse, valeur)` : écrit une valeur sur une case. */
+    data class PropertySet(
+        val property: PropertyRef,
+        val address: PropertyAddress,
+        val value: Expression
+    ) : Action()
     /** Adds an agent of type `grain` at offset (dx, dy) from the behaviour cell (empty target only). */
     data class Add(val grain: Expression, val dx: Expression, val dy: Expression) : Action()
 
@@ -321,8 +359,6 @@ private val actionArities = mapOf(
     "EraseCircle" to intArrayOf(3, 4),
     "Erase" to intArrayOf(1),
     "Set" to intArrayOf(3),
-    "Activate" to intArrayOf(1, 2),
-    "Inactivate" to intArrayOf(1, 2),
     "DrawLine" to intArrayOf(5),
 )
 
@@ -381,6 +417,164 @@ private fun hasGluedCalls(text: String): Boolean {
  *
  * Throws [IllegalArgumentException] with a descriptive message when the formula is invalid.
  */
+/** Opérations sur une propriété d'agent, écrites comme des actions. */
+val propertyActionNames: Set<String> = setOf("copy", "transfer", "add", "sub", "set")
+
+private val propertyNameRegex = Regex("[A-Za-z_][A-Za-z0-9_]*")
+
+/**
+ * Référence de propriété : `"poids"` (guillemets) ou `1` (identifiant). Un nom sans guillemets
+ * est accepté — c'est la forme des documents — mais les guillemets sont la forme sûre, parce
+ * qu'un nom nu peut ressembler à une variable.
+ */
+private fun parsePropertyRef(text: String): PropertyRef {
+    val trimmed = text.trim()
+    if (trimmed.length >= 2 && trimmed.startsWith('"') && trimmed.endsWith('"')) {
+        return PropertyRef.Named(trimmed.substring(1, trimmed.length - 1))
+    }
+    trimmed.toIntOrNull()?.let { return PropertyRef.Identified(it) }
+    if (propertyNameRegex.matches(trimmed)) return PropertyRef.Named(trimmed)
+    throw IllegalArgumentException(
+        "Expected a property name (\"poids\" or poids) or its identifier (1), got '$trimmed'"
+    )
+}
+
+private fun wholeNumber(name: String, label: String, text: String): Int =
+    text.trim().toIntOrNull() ?: throw IllegalArgumentException(
+        "$name: $label must be a whole number, got '${text.trim()}'"
+    )
+
+private fun offsetArgument(name: String, label: String, text: String): Int {
+    val value = wholeNumber(name, label, text)
+    if (value !in -1..1) throw IllegalArgumentException(
+        "$name: the offset $label must be -1, 0 or 1, got $value"
+    )
+    return value
+}
+
+private fun reactiveArgument(name: String, label: String, text: String): Int {
+    val value = wholeNumber(name, label, text)
+    if (value < 1) throw IllegalArgumentException(
+        "$name: $label is a reactive, numbered from 1 (1 = main agent), got $value"
+    )
+    return value
+}
+
+/** Rôle d'une adresse : ce qu'une opération a le droit de viser. */
+private enum class AddressRole { READ, WRITE }
+
+/**
+ * Lit une adresse : `reactive(2)`, `product(1)`, `created(3)`, un entier nu (un réactif) ou rien
+ * (rend null, ce n'est pas une adresse : deux décalages).
+ */
+private fun parseAddressText(name: String, label: String, text: String, role: AddressRole): PropertyAddress? {
+    val trimmed = text.trim()
+    val call = Regex("""^(reactive|product|created)\s*\(\s*(\d+)\s*\)$""").find(trimmed)
+    if (call != null) {
+        val kind = call.groupValues[1]
+        val index = call.groupValues[2].toInt()
+        if (index < 1) throw IllegalArgumentException(
+            "$name: $label uses $kind, numbered from 1, got $index"
+        )
+        return when (kind) {
+            "reactive" -> {
+                if (role == AddressRole.WRITE) throw IllegalArgumentException(
+                    "$name: a reactive is read-only — write on a product: product(1) or created(1) " +
+                        "instead of reactive($index)"
+                )
+                PropertyAddress.Reactive(index)
+            }
+            "product" -> {
+                if (role == AddressRole.READ) throw IllegalArgumentException(
+                    "$name: a product is write-only — read a reactive instead: " +
+                        "get(\"poids\", reactive(2))"
+                )
+                PropertyAddress.Product(index)
+            }
+            else -> {
+                if (role == AddressRole.READ) throw IllegalArgumentException(
+                    "$name: an agent created by Add is write-only — read a reactive instead"
+                )
+                PropertyAddress.Created(index)
+            }
+        }
+    }
+    val bare = trimmed.toIntOrNull() ?: return null
+    // un entier nu reste un réactif, comme dans tous les fichiers déjà enregistrés
+    if (role == AddressRole.WRITE) throw IllegalArgumentException(
+        "$name: $label is a reactive ($bare) and a reactive is read-only — write on a product: " +
+            "product(1), or created(1) for an agent added by Add"
+    )
+    return PropertyAddress.Reactive(reactiveArgument(name, label, trimmed))
+}
+
+/**
+ * Les opérations de propriété, en forme déclarative :
+ *
+ * - `get("masse", reactive(2))` ou `get("masse", dx, dy)` : lecture, réactifs seulement ;
+ * - `set("masse", product(1), 5)` ou `set("masse", dx, dy, 5)` : écriture sur un produit ;
+ * - `copy("masse", reactive(2), product(1))` (et `transfer`, `add`, `sub`) : du réactif au produit ;
+ * - la même chose en quatre décalages : `copy("masse", 1, 0, 0, 1)`.
+ *
+ * `exchange` n'existe plus : la valeur va toujours du réactif vers le produit.
+ */
+fun parsePropertyAction(name: String, argsText: String): Action {
+    val parts = if (argsText.isBlank()) emptyList() else splitTopLevelArguments(argsText)
+    if (parts.isEmpty()) throw IllegalArgumentException(
+        "$name expects a property first: \"poids\" or its identifier"
+    )
+    val property = parsePropertyRef(parts.first())
+    val rest = parts.drop(1)
+
+    if (name == "set") {
+        // set(propriété, adresse, valeur) ou set(propriété, dx, dy, valeur)
+        if (rest.size != 2 && rest.size != 3) throw IllegalArgumentException(
+            "set expects a property, then an address and a value (set(\"poids\", product(1), 5)) " +
+                "or two offsets and a value (set(\"poids\", 1, 0, 5)), got ${parts.size} arguments"
+        )
+        val address = if (rest.size == 2) {
+            parseAddressText(name, "the address", rest[0], AddressRole.WRITE)
+                ?: throw IllegalArgumentException(
+                    "$name: \"${rest[0].trim()}\" is neither an address (product(1), created(1)) " +
+                        "nor the first of two offsets"
+                )
+        } else PropertyAddress.Offset(offsetArgument(name, "dx", rest[0]), offsetArgument(name, "dy", rest[1]))
+        val value = rest.last().parseExpression()
+        value.inferType()
+        return Action.PropertySet(property, address, value)
+    }
+
+    val operation = when (name) {
+        "copy" -> PropertyOperation.COPY
+        "transfer" -> PropertyOperation.TRANSFER
+        "add" -> PropertyOperation.ADD
+        "sub" -> PropertyOperation.SUB
+        else -> throw IllegalArgumentException("$name is not a property operation")
+    }
+    if (rest.size != 2 && rest.size != 4) throw IllegalArgumentException(
+        "$name expects a property, a reactive and a product " +
+            "($name(\"poids\", reactive(2), product(1))) or a property and four offsets " +
+            "($name(\"poids\", 1, 0, 0, 1)), got ${parts.size} arguments"
+    )
+    val from: PropertyAddress
+    val to: PropertyAddress
+    if (rest.size == 2) {
+        from = parseAddressText(name, "the source reactive", rest[0], AddressRole.READ)
+            ?: throw IllegalArgumentException(
+                "$name: the source must be a reactive — reactive(2) or a bare number 2"
+            )
+        to = parseAddressText(name, "the destination product", rest[1], AddressRole.WRITE)
+            ?: throw IllegalArgumentException(
+                "$name: the destination must be a product — product(1), or created(1) for an " +
+                    "agent added by Add"
+            )
+    } else {
+        from = PropertyAddress.Offset(offsetArgument(name, "dx1", rest[0]), offsetArgument(name, "dy1", rest[1]))
+        to = PropertyAddress.Offset(offsetArgument(name, "dx2", rest[2]), offsetArgument(name, "dy2", rest[3]))
+    }
+    return Action.Property(operation, property, from, to)
+}
+
 fun String.parseActionFormula(allowMeta: Boolean = true): List<Action> {
     val trimmed = trim()
     if (trimmed.isEmpty()) return emptyList()
@@ -405,6 +599,8 @@ fun String.parseActionFormula(allowMeta: Boolean = true): List<Action> {
         if (name in stateTestFunctions) {
             throw IllegalArgumentException(misplacedStateTest(name, "an action formula"))
         }
+        // les opérations de propriété ont leur propre analyse : adresses déclaratives
+        if (name in propertyActionNames) return@map parsePropertyAction(name, argsText)
         val gridCall = parseGridCommandCall(name, argsText)
         if (gridCall != null) {
             if (!allowMeta) {
@@ -534,31 +730,6 @@ fun String.parseActionFormula(allowMeta: Boolean = true): List<Action> {
                 )
             }
         }
-        // Activation meta-actions take an optional target type as their last argument: `B` for a
-        // behaviour, `M` for a simulation modifier, `E` for an execution block. It is a type code,
-        // not a number: it is read here, never parsed as an expression.
-        val activationTarget = when (name) {
-            "Use", "Unuse" -> {
-                if (argTexts.size != 1) throw IllegalArgumentException(
-                    "$name expects 1 argument, got ${argTexts.size}"
-                )
-                ActivationTarget.Modifier
-            }
-            "Activate", "Inactivate" -> when (argTexts.size) {
-                1 -> ActivationTarget.Behaviour
-                2 -> {
-                    val code = argTexts[1].trim()
-                    ActivationTarget.fromCode(code) ?: throw IllegalArgumentException(
-                        "$name expects a type among B (behaviour), M (modifier), E (execution block), F (field), got '$code'"
-                    )
-                }
-                else -> throw IllegalArgumentException(
-                    "$name expects 1 argument, plus an optional type B, M, E or F, got ${argTexts.size} arguments"
-                )
-            }
-            else -> null
-        }
-        if (activationTarget != null && argTexts.size > 1) argTexts = argTexts.take(1)
         val args = argTexts.map { arg ->
             val expr = try {
                 arg.parseExpression()
@@ -616,8 +787,6 @@ fun String.parseActionFormula(allowMeta: Boolean = true): List<Action> {
             "EraseCircle" -> if (args.size == 3) Action.EraseCircleAll(args[0], args[1], args[2], fill)
             else Action.EraseCircle(args[0], args[1], args[2], args[3], fill)
             "Erase" -> Action.EraseAll(args[0])
-            "Activate" -> Action.SetActivation(activationTarget ?: ActivationTarget.Behaviour, args[0], true)
-            "Inactivate" -> Action.SetActivation(activationTarget ?: ActivationTarget.Behaviour, args[0], false)
             "DrawLine" -> Action.DrawLine(args[0], args[1], args[2], args[3], args[4])
             else -> error("unknown action $name: it should have been refused by the arity table")
         }

@@ -45,7 +45,7 @@ class NetbioDynEvaluator(
 
     /** Names of functions provided by this evaluator (in addition to [functions]) */
     private val dynamicFunctions = setOf(
-        "agent", "field", "count", "countEmpty", "age", "ageAt", "onAgent"
+        "agent", "field", "count", "countEmpty", "age", "ageAt", "onAgent", "get"
     ) + neighbourSetFunctions
 
     /**
@@ -54,6 +54,12 @@ class NetbioDynEvaluator(
      * because the same instance serves the behaviours, the fields and the modifiers of a step
      * (like [absoluteCoordinates]).
      */
+    /**
+     * Cases des réactifs de l'application en cours, dans l'ordre de `reactive(n)` : l'agent
+     * principal puis les voisins des lignes de réaction. Vide hors d'un comportement.
+     */
+    var reactiveCells: IntArray = IntArray(0)
+
     var stateTestsAllowed: Boolean = false
 
     /** True when x, y, z are not the cell of a behaviour (simulation modifier). */
@@ -82,8 +88,13 @@ class NetbioDynEvaluator(
     /** Codes en lettres des tests d'état et des parois (type, côté). */
     private val codeLetters = setOf("B", "M", "E", "F", "L", "R", "U", "D", "N", "T")
 
+    /** Noms d'adresses : `reactive(n)`, `product(n)`, `created(n)` — utilisables seulement
+     *  comme argument d'une opération de propriété. */
+    private val addressFunctions = setOf("reactive", "product", "created")
+
     override fun hasFunction(name: String): Boolean =
-        stateTestFunctions.contains(name) || dynamicFunctions.contains(name) || super.hasFunction(name)
+        stateTestFunctions.contains(name) || dynamicFunctions.contains(name) ||
+            addressFunctions.contains(name) || super.hasFunction(name)
 
     /**
      * Les codes des tests d'état et des parois sont des lettres, pas des variables : `B`/`M`/`E`/`F`
@@ -133,6 +144,9 @@ class NetbioDynEvaluator(
             countOfSet(node)
         node is FunctionCall && node.name.content == "GetBoundaryType" -> getBoundaryType(node)
         node is FunctionCall && node.name.content == "GetBoundaryValue" -> getBoundaryValue(node)
+        // get("poids", reactive(2)) : l'adresse déclarative, lue ici et non comme une fonction
+        node is FunctionCall && node.name.content == "get" && node.arguments.size == 2 &&
+            node.arguments[1] is FunctionCall -> getWithAddress(node)
         else -> super.evaluate(node)
     }
 
@@ -176,6 +190,10 @@ class NetbioDynEvaluator(
                 agentCounts[grainId].v
             }
         }
+        "get" -> getProperty(args)
+        "reactive", "product", "created" -> throw EvaluationException(
+            "$name(n) is an address: write it inside get, set, copy, transfer, add or sub"
+        )
         "countEmpty" -> emptyCount.v
         "onAgent" -> onAgent(args)
         // state tests: 1 when the test holds, 0 otherwise. Only the condition of a simulation
@@ -328,6 +346,95 @@ class NetbioDynEvaluator(
      * ou F (champ), `Boundary` vaut L, R, U ou D. L'identifiant est obligatoire : il dit de quel
      * élément de la famille on lit la paroi.
      */
+    private fun getProperty(args: List<Value>): Value {
+        if (args.size != 2 && args.size != 3) throw EvaluationException(
+            "get expects a property, then a reactive (get(\"poids\", 2)) or two offsets " +
+                "(get(\"poids\", 1, 0)), got ${args.size} arguments"
+        )
+        val sim = simulator ?: return Value.Zero
+        val property = args[0]
+        val cell = when (args.size) {
+            2 -> {
+                if (reactiveCells.isEmpty()) throw EvaluationException(
+                    "get(…, reactive): the reactives are only chosen while a behaviour runs; " +
+                        "in a condition, use two offsets, get(\"poids\", dx, dy)"
+                )
+                // le numéro de réactif est le DEUXIÈME argument ; lire args[0] ici faisait
+                // toujours échouer get("poids", 2) (le premier argument est le nom, une chaîne)
+                val index = when (val reactive = args[1]) {
+                    is IntegerValue -> reactive.value
+                    is StringValue -> throw EvaluationException(
+                        "get(\"${(args[0] as? StringValue)?.value ?: args[0]}\", \"${reactive.value}\"): " +
+                            "write the reactive as a number, get(\"poids\", 2)"
+                    )
+                    else -> throw EvaluationException(
+                        "get expects a reactive number as its second argument, got $reactive"
+                    )
+                }
+                reactiveCells.getOrElse(index - 1) { -1 }
+            }
+            else -> {
+                val dx = neighbourOffset("get", "dx", args[1])
+                val dy = neighbourOffset("get", "dy", args[2])
+                val simulation = sim.simulation
+                simulation.toIndex(
+                    wrapCoordinate(x.int + dx, simulation.width),
+                    wrapCoordinate(y.int + dy, simulation.height)
+                )
+            }
+        }
+        return readProperty(property, cell)
+    }
+
+    private fun getWithAddress(node: FunctionCall): Value {
+        val address = node.arguments[1] as FunctionCall
+        val kind = address.name.content
+        if (kind != "reactive" && kind != "product" && kind != "created") return super.evaluate(node)
+        if (kind != "reactive") throw EvaluationException(
+            "get: a $kind is write-only — read a reactive instead, get(\"poids\", reactive(2))"
+        )
+        val index = evaluate(address.arguments.singleOrNull() ?: throw EvaluationException(
+            "get(…, reactive(n)) expects a reactive number"
+        )).int
+        if (index < 1) throw EvaluationException(
+            "get(…, reactive(n)): the reactives are numbered from 1, got $index"
+        )
+        val cell = when {
+            // pendant l'analyse d'une formule il n'y a ni simulateur ni réactifs : on vérifie la
+            // syntaxe, la valeur n'a pas de sens ici
+            simulator == null -> return Value.Zero
+            reactiveCells.isNotEmpty() -> reactiveCells.getOrElse(index - 1) { -1 }
+            // hors d'un comportement (condition évaluée sans voisin, formule de champ) :
+            // reactive(1) est la case courante ; au-delà, il n'y a pas de voisine désignée
+            index == 1 -> simulator!!.simulation.toIndex(x.int, y.int)
+            else -> throw EvaluationException(
+                "get(…, reactive($index)): seulement reactive(1) — la case elle-même — est connue " +
+                    "ici ; pour une voisine, écrivez get(\"poids\", dx, dy)"
+            )
+        }
+        return readProperty(evaluate(node.arguments[0]), cell)
+    }
+
+    private fun readProperty(property: Value, cell: Int): Value {
+        if (cell < 0) return Value.Zero
+        val sim = simulator ?: return Value.Zero
+        val grain = sim.model.grainForId(sim.agents[cell]) ?: return Value.Zero
+        val declared = when (property) {
+            is StringValue -> grain.property(property.value)
+            is IntegerValue -> grain.propertyById(property.value)
+            else -> null
+        } ?: return Value.Zero
+        if (declared.name == AGE_PROPERTY) return sim.ageAt(cell).coerceAtLeast(0).v
+        return when (val value = sim.propertyValue(cell, declared.name)) {
+            is PropertyValue.Integer -> value.value.v
+            is PropertyValue.Real -> value.value.toFloat().v
+            is PropertyValue.Bool -> value.value.v
+            is PropertyValue.Text -> StringValue(value.value)
+            null -> Value.Zero
+            is PropertyValue.Vector -> Value.Zero
+        }
+    }
+
     private fun getBoundaryType(node: FunctionCall): Value {
         if (!stateTestsAllowed) throw EvaluationException(
             "GetBoundaryType is a state test: it may only be used in the condition of a simulation modifier"
@@ -796,10 +903,35 @@ fun validateFormula(
  * cell, and a modifier runs once per step, outside any cell — the counts are not filled, so the
  * test would answer false without any sign of it.
  */
+/**
+ * Refuse `get(…, reactive(n))` et `age(n)` là où il n'y a pas de réactif : condition d'un
+ * modificateur, formule de champ. Le deuxième argument de `get` à deux arguments désigne toujours
+ * un réactif (un entier nu ou `reactive(n)`) ; à trois arguments, ce sont deux décalages.
+ */
+fun Expression.reactiveAccessError(context: String): String? {
+    if (this is FunctionCall) when (name.content) {
+        "get" -> if (arguments.size == 2) return "get(…, reactive(n)) lit le réactif d'un " +
+            "comportement : il n'y en a pas dans $context — écrivez get(\"poids\", dx, dy) ou " +
+            "get(\"poids\", x, y)"
+        "age" -> if (arguments.size == 1) return "age(n) lit le réactif d'un comportement : il " +
+            "n'y en a pas dans $context — écrivez ageAt(x, y)"
+    }
+    for (child in children) {
+        if (child is Expression) child.reactiveAccessError(context)?.let { return it }
+    }
+    return null
+}
+
 fun validateModifierCondition(formula: String): String? {
-    formula.neighbourSetUsedName()?.let {
+    // les fonctions qui décrivent le voisinage d'une case n'ont pas de sens sans case
+    val cellScoped = neighbourSetFunctions + setOf("countEmpty", "onAgent")
+    val neighbourSetName = formula.neighbourSetUsedName()
+        ?: cellScoped.firstOrNull { Regex("\\b" + it + "\\s*\\(").containsMatchIn(formula) }
+    neighbourSetName?.let {
         return "$it reads the eight neighbours of a cell: it belongs to the formula of a behaviour or of a field, not to the condition of a simulation modifier"
     }
+    runCatching { formula.parseExpression() }
+        .getOrNull()?.reactiveAccessError("la condition d'un modificateur")?.let { return it }
     return validateFormula(formula, allowStateTests = true)
 }
 
@@ -832,6 +964,9 @@ fun validatePredicateFormula(formula: String, grainIds: Set<Int>? = null): Strin
  * Returns an error message, or null when valid.
  */
 fun validateNumericFormula(formula: String, grainIds: Set<Int>? = null): String? {
+    formula.stateTestUsedName()?.let { return misplacedStateTest(it, "the formula of a field") }
+    runCatching { formula.parseExpression() }
+        .getOrNull()?.reactiveAccessError("une formule de champ")?.let { return it }
     val error = validateFormula(formula, grainIds = grainIds)
     if (error != null) return error
     return try {

@@ -3,6 +3,10 @@ package com.centyllion.model
 import com.centyllion.expression.parseExpression
 
 import com.centyllion.expression.Expression
+import com.centyllion.expression.StringValue
+import com.centyllion.expression.IntegerValue
+import com.centyllion.expression.FloatValue
+import com.centyllion.expression.BooleanValue
 import com.centyllion.expression.v
 import com.centyllion.i18n.Locale
 import com.centyllion.i18n.Locales
@@ -230,7 +234,11 @@ class ApplicableBehavior(
         // applies actions (agent production/destruction/movement and field modifications)
         // ages for age(n), 1-based "reactive" numbering (same as ageForSource):
         // index 0 = main agent, index k+1 = neighbour of reaction k
-        simulator.applyActions(behaviour, index, listOf(age) + usedNeighbours.map { it.age })
+        // réactifs et produits, dans la numérotation de reactive(n) et product(n)
+        val reactiveCells = intArrayOf(index) + usedNeighbours.map { it.index }.toIntArray()
+        simulator.applyActions(
+            behaviour, index, listOf(age) + usedNeighbours.map { it.age }, reactiveCells, productCells
+        )
     }
 }
 
@@ -1939,11 +1947,18 @@ class Simulator(
      * agent (0 for generation behaviours), index k (k >= 1) is the neighbour
      * of reaction k.
      */
-    fun applyActions(behaviour: Behaviour, index: Int, ages: List<Int>) {
+    fun applyActions(
+        behaviour: Behaviour,
+        index: Int,
+        ages: List<Int>,
+        reactiveCells: IntArray = IntArray(0),
+        productCells: IntArray = IntArray(0)
+    ) {
         val actions = actionsFor(behaviour)
         if (actions.isEmpty()) return
 
         val evaluator = expressionEvaluator
+        evaluator.reactiveCells = reactiveCells
         val position = simulation.toPosition(index)
         evaluator.step = step.v
         evaluator.ages = ages
@@ -1980,6 +1995,8 @@ class Simulator(
         evaluator.agentCounts = counts
         evaluator.emptyCount = emptyNeighbours
 
+        // les agents créés par les Add de cette liste d'actions, dans l'ordre : created(1), ...
+        val createdCells = mutableListOf<Int>()
         val targetAgents = if (parallelUpdate) nextAgents else agents
         val targetAges = if (parallelUpdate) nextAges else this.ages
 
@@ -2001,6 +2018,7 @@ class Simulator(
                             targetAgents[target] = id
                             targetAges[target] = model.initialAgeOf(id)
                             resetPropertyValues(target, id)
+                            createdCells.add(target)
                         }
                     }
 
@@ -2010,6 +2028,39 @@ class Simulator(
                         if (targetAgents[target] == id) {
                             targetAgents[target] = -1
                             targetAges[target] = -1
+                        }
+                    }
+
+                    is Action.Property -> {
+                        val from = propertyCell(action.from, index, reactiveCells, productCells, createdCells)
+                        val to = propertyCell(action.to, index, reactiveCells, productCells, createdCells)
+                        val source = propertyValueOf(from, action.property)
+                        val destination = propertyValueOf(to, action.property)
+                        // même propriété, même type, sur les deux agents : sinon rien n'est écrit
+                        if (source != null && destination != null) {
+                            when (action.operation) {
+                                PropertyOperation.COPY -> setPropertyValueOf(to, action.property, source)
+                                PropertyOperation.TRANSFER -> {
+                                    setPropertyValueOf(to, action.property, source)
+                                    defaultPropertyOf(from, action.property)?.let {
+                                        setPropertyValueOf(from, action.property, it)
+                                    }
+                                }
+                                PropertyOperation.ADD -> setPropertyValueOf(
+                                    to, action.property, combinePropertyValues(source, destination, true)
+                                )
+                                PropertyOperation.SUB -> setPropertyValueOf(
+                                    to, action.property, combinePropertyValues(source, destination, false)
+                                )
+                            }
+                        }
+                    }
+
+                    is Action.PropertySet -> {
+                        val cell = propertyCell(action.address, index, reactiveCells, productCells, createdCells)
+                        // la valeur est une expression : nombre, booléen ou texte
+                        action.value.evalPropertyValue(evaluator)?.let {
+                            setPropertyValueOf(cell, action.property, it)
                         }
                     }
 
@@ -2234,6 +2285,69 @@ class Simulator(
     /** Valeur par défaut de [name] pour un agent de type [grainId]. */
     fun defaultPropertyValue(grainId: Int, name: String): PropertyValue? =
         model.grainForId(grainId)?.property(name)?.defaultValue
+
+    /** Valeur d'une expression pour `set(...)` : nombre, booléen ou texte. */
+    private fun Expression.evalPropertyValue(evaluator: NetbioDynEvaluator): PropertyValue? =
+        when (val value = evaluator.evaluate(this)) {
+            is IntegerValue -> PropertyValue.Integer(value.value)
+            is FloatValue -> PropertyValue.Real(value.value.toDouble())
+            is BooleanValue -> PropertyValue.Bool(value.value)
+            is StringValue -> PropertyValue.Text(value.value)
+        }
+
+    /** Case désignée par une adresse déclarative : réactif, produit, agent créé ou décalage. */
+    private fun propertyCell(
+        address: PropertyAddress,
+        index: Int,
+        reactiveCells: IntArray,
+        productCells: IntArray = IntArray(0),
+        createdCells: List<Int> = emptyList()
+    ): Int = when (address) {
+        is PropertyAddress.Reactive -> reactiveCells.getOrElse(address.index - 1) { -1 }
+        is PropertyAddress.Product -> productCells.getOrElse(address.index - 1) { -1 }
+        is PropertyAddress.Created -> createdCells.getOrElse(address.index - 1) { -1 }
+        is PropertyAddress.Offset -> offsetIndex(index, address.dx, address.dy)
+    }
+
+    /** Propriété déclarée par l'agent de la case [cell], `age` comprise. */
+    private fun declaredProperty(cell: Int, property: PropertyRef): AgentProperty? {
+        if (cell < 0) return null
+        // pendant un pas, un produit vient de naître : il n'existe que dans le tampon d'écriture,
+        // et c'est SON type qui déclare les propriétés qu'on veut écrire
+        val agentsNow = if (parallelUpdate && inStep) nextAgents else currentAgents
+        val grain = model.grainForId(agentsNow[cell]) ?: return null
+        return when (property) {
+            is PropertyRef.Named -> grain.property(property.name)
+            is PropertyRef.Identified -> grain.propertyById(property.id)
+        }
+    }
+
+    /** Valeur de [property] sur la case [cell] ; null si l'agent ne la déclare pas. */
+    private fun propertyValueOf(cell: Int, property: PropertyRef): PropertyValue? {
+        val declared = declaredProperty(cell, property) ?: return null
+        if (declared.name == AGE_PROPERTY) return PropertyValue.Integer(ageAt(cell))
+        return propertyValue(cell, declared.name)
+    }
+
+    /** Écrit [value] dans [property] sur la case [cell] ; false si l'agent ne la déclare pas. */
+    private fun setPropertyValueOf(cell: Int, property: PropertyRef, value: PropertyValue): Boolean {
+        val declared = declaredProperty(cell, property) ?: return false
+        if (declared.name == AGE_PROPERTY) {
+            val age = when (value) {
+                is PropertyValue.Integer -> value.value
+                is PropertyValue.Real -> value.value.toInt()
+                else -> return false
+            }
+            setAgeAt(cell, age.coerceAtLeast(0))
+            return true
+        }
+        setPropertyValue(cell, declared.name, value)
+        return true
+    }
+
+    /** Valeur par défaut de [property] pour l'agent de la case [cell]. */
+    private fun defaultPropertyOf(cell: Int, property: PropertyRef): PropertyValue? =
+        declaredProperty(cell, property)?.defaultValue
 
     /** Un agent apparaît : ses propriétés prennent la valeur par défaut de son type. */
     private fun resetPropertyValues(index: Int, grainId: Int) {

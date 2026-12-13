@@ -750,6 +750,28 @@ data class Behaviour(
                     agesList.add(found)
                 }
                 evaluator.ages = agesList
+                // les deux arguments de get(…, reactive(n)) dans une condition : les cases des
+                // réactifs, choisies comme les âges ci-dessus (première voisine correspondante)
+                if (formula.contains("reactive(")) {
+                    if (c.reactiveCellsForCondition.size != reaction.size + 1) {
+                        c.reactiveCellsForCondition = IntArray(reaction.size + 1)
+                    }
+                    c.reactiveCellsForCondition[0] = c.simulator.simulation.toIndex(c.x, c.y)
+                    for ((index, r) in reaction.withIndex()) {
+                        var found = -1
+                        for (k in c.neighbourIds.indices) {
+                            if (hidden > 0 && c.hiddenDirections[k]) continue
+                            if (r.acceptsNeighbour(c.neighbourIds[k]) &&
+                                r.allowedDirection.contains(CellContext.DIRECTIONS[k])
+                            ) {
+                                found = c.neighbourIndices[k]
+                                break
+                            }
+                        }
+                        c.reactiveCellsForCondition[index + 1] = found
+                    }
+                    evaluator.reactiveCells = c.reactiveCellsForCondition
+                }
                 // voisinage pour age(dx, dy) : rempli une fois par case dans processCell, et
                 // seulement si une formule du modèle lit cette vue
                 if (c.spatialAgesFilled) {
@@ -1314,6 +1336,13 @@ class CellContext(val simulator: Simulator) {
     var x: Int = 0
     var y: Int = 0
     var z: Int = 0
+
+    /**
+     * Cases des réactifs lues par `get(…, reactive(n))` dans une condition : l'agent principal
+     * puis la première voisine qui correspond à chaque ligne de réaction. Rempli seulement pour
+     * une formule qui écrit `reactive(`.
+     */
+    var reactiveCellsForCondition: IntArray = IntArray(0)
     /**
      * Position de la case, calculée à la demande : seuls les murs fermés (et un produit à
      * conditions de bord) la lisent. `null` signifie « pas encore calculée pour cette case ».
