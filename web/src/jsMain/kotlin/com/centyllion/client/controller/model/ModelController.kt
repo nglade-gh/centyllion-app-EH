@@ -61,6 +61,12 @@ class ModelController(
                 grainChart.data = createGrainPlots()
                 fieldChart.data = createFieldPlots()
                 refreshPropertyPlots()
+                // le premier onglet est re-sélectionné : après un chargement, la page affichée
+                // et l'onglet actif peuvent se désynchroniser, et deux courbes s'empilent
+                window.setTimeout({
+                    ((chartsTabBar.root.querySelector("li a")) as? HTMLElement)?.click()
+                    resizeCharts()
+                }, 150)
                 refreshFieldPanels()
 
                 // handles problems display
@@ -1018,8 +1024,39 @@ class ModelController(
         propertyChart.renderRequest()
     }
 
+    /** Barre d'onglets de la zone de droite : un onglet par type d'objet suivi. */
+    private val chartsTabBar = Tabs(boxed = true)
+
+    /**
+     * Zone de droite : un onglet par type d'objet au lieu de courbes empilées. Chaque onglet
+     * porte sa courbe *et* sa légende (les séries que l'on coche) ; la zone fait la hauteur de
+     * la grille.
+     */
+    val chartsTabs = TabPages(
+        TabPage(TabItem(page.i18n("Agents"), "users"), grainChart.container),
+        TabPage(TabItem(page.i18n("Fields"), "seedling"), fieldChart.container),
+        TabPage(TabItem(page.i18n("Properties"), "chart-area"), propertyChart.container),
+        tabs = chartsTabBar
+    )
+
+    /** Titre du cadre des courbes, au-dessus des exports et des onglets. */
+    private val chartsFrameTitle = Label(page.i18n("Curves")).apply {
+        root.classList.add("is-size-7")
+        root.style.setProperty("color", "#3273dc")
+        root.style.setProperty("text-transform", "uppercase")
+        root.style.setProperty("letter-spacing", "0.04em")
+        root.style.setProperty("margin-bottom", "0.2rem")
+    }
+
+    /** Cadre bleu : exports, onglets, courbe et légende de l'onglet choisi. */
+    val chartsFrame = Div(chartsFrameTitle, chartsHeader, chartsTabBar, chartsTabs).apply {
+        root.style.setProperty("border", "2px solid #3273dc")
+        root.style.setProperty("border-radius", "6px")
+        root.style.setProperty("padding", "0.35rem 0.5rem 0.5rem")
+    }
+
     val rightColumn = Column(
-        chartsHeader, grainChart, fieldChart,
+        chartsFrame,
         size = ColumnSize.S3
     )
 
@@ -1027,6 +1064,21 @@ class ModelController(
         leftColumn, centerColumn, rightColumn,
         multiline = true,
     )
+
+    init {
+        // après le premier rendu : le premier onglet devient actif (sinon les trois pages
+        // s'empilent) et les courbes prennent la hauteur de la grille
+        window.setTimeout({
+            try {
+                ((chartsTabBar.root.querySelector("li a")) as? HTMLElement)?.click()
+            } catch (e: Throwable) {
+                console.error("init courbes: " + (e.message ?: e.toString()))
+            }
+            resizeCharts()
+        }, 250)
+        chartsTabBar.root.addEventListener("click", { window.setTimeout({ resizeCharts() }, 80) })
+        window.addEventListener("resize", { window.setTimeout({ resizeCharts() }, 120) })
+    }
 
     fun refreshCounts() {
         // refreshes grain counts
@@ -1056,21 +1108,34 @@ class ModelController(
         simulationController.dispose()
     }
 
+    /**
+     * Chaque courbe prend la largeur de sa colonne et la hauteur de la grille, moins la barre
+     * d'onglets : la zone de droite a donc la hauteur de la grille.
+     */
     fun resizeCharts() {
-        val grainParent = grainChart.root.parentElement
-        if (grainParent is HTMLElement) {
-            val ratio = if (fieldChart.hidden) 0.8 else 0.4
-            // prevent resizing if size is < 0
-            val x = grainParent.offsetWidth - 30.0
-            if (x > 0) grainChart.size = size(x, window.innerHeight * ratio)
+        // un onglet doit être actif : sans cela les trois pages s'empilent et deux courbes
+        // s'affichent l'une sous l'autre (le clic d'initialisation peut précéder le rendu)
+        val anyActive = chartsTabBar.root.querySelector("li.is-active") != null
+        if (!anyActive) {
+            ((chartsTabBar.root.querySelector("li a")) as? HTMLElement)?.click()
         }
-
-        val fieldParent = fieldChart.root.parentElement
-        if (fieldParent is HTMLElement) {
-            val ratio = 0.4
-            // prevent resizing if size is < 0
-            val x = fieldParent.offsetWidth - 30.0
-            if (x > 0) fieldChart.size = size(x, window.innerHeight * ratio)
+        val gridHeight = simulationController.simulationViewController.gridPixelHeight
+        val base = if (gridHeight >= 120) gridHeight.toDouble()
+        else (window.innerHeight * 0.62).coerceAtLeast(240.0)
+        val bar = ((chartsTabBar.root.querySelector(".tabs") ?: chartsTabBar.root) as HTMLElement).offsetHeight
+        val target = (base - bar - 8.0).coerceAtLeast(120.0)
+        chartsTabs.root.style.setProperty("height", "${target.toInt()}px")
+        chartsTabs.root.style.setProperty("overflow", "hidden")
+        listOf(grainChart, fieldChart, propertyChart).forEach { chart ->
+            val parent = chart.root.parentElement
+            if (parent is HTMLElement) {
+                val w = parent.offsetWidth - 30.0
+                val canvas = chart.root.querySelector("canvas") as? HTMLElement
+                val extra = if (canvas != null && canvas.offsetHeight > 0)
+                    (chart.root.offsetHeight - canvas.offsetHeight).toDouble() else 80.0
+                val h = target - extra
+                if (w > 0 && h > 60) chart.size = size(w, h)
+            }
         }
     }
 
