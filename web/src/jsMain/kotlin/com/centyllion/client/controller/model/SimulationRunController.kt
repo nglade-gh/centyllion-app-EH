@@ -162,6 +162,10 @@ class SimulationRunController(
 
     // the edit bar (copy / cut / paste / deselect) sits right under the drawing tools, and the
     // journal comes last: it must never cover the grid
+    /** Vrai dès qu'un type d'agent déclare une propriété de type chaîne. */
+    val hasTextProperty: Boolean
+        get() = context.grains.any { grain -> grain.properties.any { it.type == PropertyType.STRING } }
+
     /** Propriétés déclarées par au moins un type d'agent, pour l'encodage d'affichage. */
     private fun displayProperties(): List<String> =
         context.grains.flatMap { grain -> grain.properties.map { it.name } }.distinct().sorted()
