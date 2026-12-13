@@ -1497,6 +1497,12 @@ data class SimulationSettings(
     val showGrid: Boolean = true,
     val gridTextureUrl: String? = null,
     val backgroundColor: String? = null,
+    /**
+     * Saturation minimale utilisée quand une propriété est encodée dans la saturation des agents
+     * (0 = gris, 1 = couleur pleine). La valeur minimale de la propriété prend cette saturation,
+     * la maximale prend 1.
+     */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val saturationMin: Double = 0.3,
     /** Custom width, in cells (0 when the square preset is used). */
     @EncodeDefault(EncodeDefault.Mode.NEVER) val customWidth: Int = 0,
     /** Custom height, in cells (0 when the square preset is used). */
