@@ -131,7 +131,7 @@ class SimulationRunController(
     }
 
     val fullscreenButton = iconButton(Icon("expand-arrows-alt"), rounded = true) {
-        val fullscreen = toggleElementToFullScreen(simulationColumns.root)
+        val fullscreen = toggleElementToFullScreen(container.root)
         if (fullscreen) {
             simulationViewController.resizeToFullscreen()
         } else {
@@ -159,18 +159,10 @@ class SimulationRunController(
 
     // the edit bar (copy / cut / paste / deselect) sits right under the drawing tools, and the
     // journal comes last: it must never cover the grid
-    val simulationView = Column(
-        simulationViewController.container,
-        journalPanel.container,
-        size = ColumnSize.Full
-    )
-
     /**
-     * The run bar above the grid: Rewind, Run, Step, Stop, the speed and the step counter. A
-     * property so that the tour of the first connection can frame the bar itself.
+     * Cadre **vert** autour de la simulation seule : la barre de lecture et la grille. Il s'arrête
+     * sous la grille — le cadre rouge de l'édition et le journal restent dehors.
      */
-    // les deux lignes de la barre sont alignées sur le même bord gauche : le contenu centré de
-    // chacune donnait deux alignements différents, et la seconde ligne semblait flotter
     val runBar: Level = Level(
         left = listOf(
             BField(
@@ -189,15 +181,37 @@ class SimulationRunController(
         )
     )
 
-    val simulationColumns: Columns = Columns(
-        Column(
-            runBar, size = ColumnSize.Full
-        ),
-        simulationView,
-        multiline = true
+    private val simulationFrameTitle = Label(page.i18n("Simulation")).apply {
+        root.classList.add("is-size-7")
+        root.style.setProperty("color", "#2f9e44")
+        root.style.setProperty("text-transform", "uppercase")
+        root.style.setProperty("letter-spacing", "0.04em")
+        root.style.setProperty("margin-bottom", "0.2rem")
+    }
+
+    val simulationFrame = Div(
+        simulationFrameTitle, runBar, simulationViewController.gridView
+    ).apply {
+        root.style.setProperty("border", "2px solid #2f9e44")
+        root.style.setProperty("border-radius", "6px")
+        root.style.setProperty("padding", "0.35rem 0.5rem 0.5rem")
+        root.style.setProperty("width", "100%")
+    }
+
+    val simulationView = Column(
+        simulationFrame,
+        simulationViewController.editionFrame,
+        journalPanel.container,
+        size = ColumnSize.Full
     )
 
-    override val container = simulationColumns
+    /**
+     * The run bar above the grid: Rewind, Run, Step, Stop, the speed and the step counter. A
+     * property so that the tour of the first connection can frame the bar itself.
+     */
+    // les deux lignes de la barre sont alignées sur le même bord gauche : le contenu centré de
+    // chacune donnait deux alignements différents, et la seconde ligne semblait flotter
+    override val container = simulationView
 
     /** This observable is here to compute the correct size for canvas */
     private val sizeObservable = MutationObserver { _, o ->
@@ -207,7 +221,7 @@ class SimulationRunController(
 
     init {
         sizeObservable.observe(
-            simulationColumns.root,
+            container.root,
             MutationObserverInit(childList = true, subtree = true, attributes = true)
         )
         window.setTimeout({ animationCallback(0.0) }, 250)

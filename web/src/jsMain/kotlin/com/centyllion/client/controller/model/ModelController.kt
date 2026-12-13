@@ -839,6 +839,13 @@ class ModelController(
     val editionTabs = Tabs(fullWidth = true, boxed = true)
     val editionTabPages = TabPages(simulationItem, editionItem, environmentItem, tabs = editionTabs) {
         if (it == simulationItem) simulationController.resize()
+        // le cadre des courbes ne sert qu'à la simulation ; la rangée d'outils reste visible
+        try {
+            chartsFrame.hidden = it != simulationItem
+            if (it == simulationItem) alignChartsFrame()
+        } catch (e: Throwable) {
+            console.error("onglets: " + (e.message ?: e.toString()))
+        }
         refresh()
     }
 
@@ -1048,6 +1055,23 @@ class ModelController(
         root.style.setProperty("margin-bottom", "0.2rem")
     }
 
+    /**
+     * Barre d'outils de la zone des courbes, posée juste au-dessus du cadre : annuler, rétablir
+     * et le mode expert. Elle occupe la hauteur qui sépare le haut de la page du haut de la
+     * simulation, si bien que les deux zones commencent à la même hauteur.
+     */
+    val chartsToolsRow: Div = Div().apply {
+        root.style.setProperty("display", "flex")
+        root.style.setProperty("align-items", "center")
+        root.style.setProperty("justify-content", "flex-start")
+        root.style.setProperty("gap", "0.75rem")
+        root.style.setProperty("padding-left", "0.25rem")
+        // les boutons sont ajoutés après la construction de la page
+    }
+
+    /** Haut de la colonne des courbes quand aucune marge d'alignement n'est appliquée. */
+    private var chartsBaseTop: Double? = null
+
     /** Cadre bleu : exports, onglets, courbe et légende de l'onglet choisi. */
     val chartsFrame = Div(chartsFrameTitle, chartsHeader, chartsTabBar, chartsTabs).apply {
         root.style.setProperty("border", "2px solid #3273dc")
@@ -1056,7 +1080,7 @@ class ModelController(
     }
 
     val rightColumn = Column(
-        chartsFrame,
+        chartsToolsRow, chartsFrame,
         size = ColumnSize.S3
     )
 
@@ -1074,10 +1098,16 @@ class ModelController(
             } catch (e: Throwable) {
                 console.error("init courbes: " + (e.message ?: e.toString()))
             }
-            resizeCharts()
+            // annuler, rétablir et le mode expert, au-dessus du cadre des courbes
+            (page as? com.centyllion.client.page.ShowPage)?.let { show ->
+                chartsToolsRow.root.appendChild(show.undoButton.root)
+                chartsToolsRow.root.appendChild(show.redoButton.root)
+                chartsToolsRow.root.appendChild(show.expertModeSwitch.root)
+            }
+            alignChartsFrame()
         }, 250)
-        chartsTabBar.root.addEventListener("click", { window.setTimeout({ resizeCharts() }, 80) })
-        window.addEventListener("resize", { window.setTimeout({ resizeCharts() }, 120) })
+        chartsTabBar.root.addEventListener("click", { window.setTimeout({ alignChartsFrame() }, 80) })
+        window.addEventListener("resize", { window.setTimeout({ alignChartsFrame() }, 120) })
     }
 
     fun refreshCounts() {
@@ -1112,6 +1142,36 @@ class ModelController(
      * Chaque courbe prend la largeur de sa colonne et la hauteur de la grille, moins la barre
      * d'onglets : la zone de droite a donc la hauteur de la grille.
      */
+    /**
+     * Aligne le cadre des courbes sur celui de la simulation : même haut, même bas. La colonne
+     * des courbes commence au haut de la page, alors que la simulation commence sous la barre
+     * d'onglets : sans ce calage, les deux cadres sont décalés de la hauteur des onglets.
+     */
+    fun alignChartsFrame() {
+        if (chartsFrame.hidden) return
+        val row = chartsToolsRow.root.getBoundingClientRect()
+        if (chartsBaseTop == null) chartsBaseTop = row.top
+        val greenTop = simulationController.simulationFrame.root.getBoundingClientRect().top
+        chartsToolsRow.root.style.setProperty(
+            "height", "${kotlin.math.max(34.0, greenTop - chartsBaseTop!!).toInt()}px"
+        )
+        // deux passes : la première pose une hauteur approchante, la seconde recolle le bas
+        repeat(2) {
+            val green = simulationController.simulationFrame.root.getBoundingClientRect()
+            val blue = chartsFrame.root.getBoundingClientRect()
+            val delta = green.bottom - blue.bottom
+            if (kotlin.math.abs(delta) >= 0.5) {
+                val current = chartsFrame.root.style.height.removeSuffix("px").toDoubleOrNull()
+                    ?: blue.height
+                // arrondi et non troncature : un demi-pixel résiduel restait entre les deux cadres
+                chartsFrame.root.style.setProperty(
+                    "height", "${kotlin.math.round(current + delta).toInt()}px"
+                )
+            }
+        }
+        resizeCharts()
+    }
+
     fun resizeCharts() {
         // un onglet doit être actif : sans cela les trois pages s'empilent et deux courbes
         // s'affichent l'une sous l'autre (le clic d'initialisation peut précéder le rendu)

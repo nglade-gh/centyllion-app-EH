@@ -1,6 +1,7 @@
 package com.centyllion.client.controller.model
 
 import bulma.*
+import com.centyllion.model.colorToCss
 import com.centyllion.i18n.Locale
 import com.centyllion.model.AgentCountPredicate
 import com.centyllion.model.COUNT_ALL_AGENTS
@@ -58,7 +59,7 @@ class CountPredicateController(
     val label = Label(locale.i18n("Nb"))
 
     val grainIcon = Icon(grainIconName(data.grainId)).apply {
-        root.style.color = grainColor(data.grainId)
+        root.style.color = colorToCss(grainColor(data.grainId))
     }
 
     val grainDropdown: Dropdown = Dropdown(
@@ -130,7 +131,7 @@ class CountPredicateController(
     override fun refresh() {
         grainDropdown.text = grainLabel(data.grainId)
         grainIcon.icon = grainIconName(data.grainId)
-        grainIcon.root.style.color = grainColor(data.grainId)
+        grainIcon.root.style.color = colorToCss(grainColor(data.grainId))
         window.setTimeout({
             opSelect.selectedIndex = Operator.entries.indexOf(data.op)
             valueSelect.selectedIndex = data.count.coerceIn(0, 8)

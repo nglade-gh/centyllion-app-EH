@@ -1817,7 +1817,7 @@ class SimulatorViewController(
         tooltip.root.textContent = lines.joinToString("\n")
         tooltip.root.style.display = "block"
 
-        val viewportRect = viewport.root.getBoundingClientRect()
+        val viewportRect = gridView.root.getBoundingClientRect()
         val width = tooltip.root.offsetWidth.toDouble()
         val height = tooltip.root.offsetHeight.toDouble()
         val left = evt.clientX - viewportRect.left + 14.0
@@ -1860,7 +1860,8 @@ class SimulatorViewController(
     }
 
     /** Area holding the canvas: the grid is magnified inside it and panned with the Move tool. */
-    private val viewport = Div(simulationCanvas, tooltip, classes = "has-text-centered").apply {
+    /** Le dessin lui-même : le cadre vert de la simulation l'encadre avec sa barre de lecture. */
+    val gridView = Div(simulationCanvas, tooltip, classes = "has-text-centered").apply {
         root.style.setProperty("overflow", "hidden")
         root.style.setProperty("position", "relative")
     }
@@ -1893,7 +1894,7 @@ class SimulatorViewController(
         }
     }
 
-    override val container = Div(viewport, editionFrame)
+    override val container = Div(gridView, editionFrame)
 
     private val resizeCallback: (Event) -> Unit = { layout() }
 
