@@ -833,10 +833,19 @@ class Simulator(
      *  non-toric walls are still checked with `crossesBorder` where they matter. */
     private val neighbourIndex: IntArray = IntArray(simulation.dataSize * CellContext.DIRECTIONS.size)
 
+    /**
+     * Comportements dont le réactif principal est [ANY_AGENT] : ils s'appliquent à tout agent,
+     * quel que soit son type. Ils sont ajoutés à chaque case occupée, jamais aux cases vides.
+     */
+    private val wildcardBehaviours: IntArray =
+        allBehaviours.indices.filter { allBehaviours[it].mainReactiveId == ANY_AGENT }.toIntArray()
+
     private val behaviourIndexes: Array<IntArray> =
         Array((model.grains.maxOfOrNull { it.id } ?: -1) + 2) { slot ->
             val grainId = slot - 1
-            allBehaviours.indices.filter { allBehaviours[it].mainReactiveId == grainId }.toIntArray()
+            val own = allBehaviours.indices.filter { allBehaviours[it].mainReactiveId == grainId }
+            if (grainId < 0 || wildcardBehaviours.isEmpty()) own.sorted().toIntArray()
+            else (own + wildcardBehaviours.toList()).sorted().toIntArray()
         }
 
     init {
