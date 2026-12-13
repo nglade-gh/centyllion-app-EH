@@ -369,7 +369,8 @@ class NetbioDynEvaluator(
             else -> throw EvaluationException("measure: the second argument is a property name, in quotes")
         }
         val measure = sim.model.measures.firstOrNull { it.id == id } ?: return Value.Zero
-        val value = measure.value(sim, property) ?: return Value.Zero
+        // lecture du dernier échantillon (fin de pas précédent), jamais un calcul à la volée
+        val value = sim.measureSample(measure.id, property) ?: return Value.Zero
         return value.toFloat().v
     }
 

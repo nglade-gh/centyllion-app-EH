@@ -925,8 +925,42 @@ class Simulator(
             return oneStepInternal(blocks)
         } finally {
             inStep = false
+            // mesures échantillonnées en fin de pas, sur l'état consolidé (MESURES.md §8)
+            sampleMeasures()
         }
     }
+
+    /**
+     * Dernier échantillon des propriétés de mesure, indexé par `"<mesure>/<propriété>"`.
+     * Rempli en fin de pas ; vide tant qu'aucun pas n'a été joué, une mesure valant alors 0.
+     */
+    private var measureSamples: Map<String, Double> = emptyMap()
+
+    /** Numéro du pas de l'échantillon courant, `-1` avant le premier. */
+    var measureSampleStep: Int = -1
+        private set
+
+    /** Recalcule toutes les propriétés de mesure sur l'état consolidé du pas. */
+    private fun sampleMeasures() {
+        if (model.measures.isEmpty()) {
+            measureSamples = emptyMap()
+            measureSampleStep = step
+            return
+        }
+        val samples = mutableMapOf<String, Double>()
+        for (measure in model.measures) {
+            for (property in measure.properties) {
+                val value = measure.value(this, property.name) ?: continue
+                samples[measure.id.toString() + "/" + property.name] = value
+            }
+        }
+        measureSamples = samples
+        measureSampleStep = step
+    }
+
+    /** Valeur du dernier échantillon d'une propriété de mesure, null s'il n'y en a pas. */
+    fun measureSample(id: Int, property: String): Double? =
+        measureSamples[id.toString() + "/" + property]
 
     private fun oneStepInternal(blocks: List<ExecutionBlock>): Pair<Collection<ApplicableBehavior>, Collection<Int>> {
         // a meta-action runs once per behaviour and per step, not once per cell
