@@ -39,6 +39,7 @@ private fun GrainModel.holds(element: ModelElement): Boolean = when (element) {
     is Behaviour -> behaviours.any { it.uuid == element.uuid }
     is Field -> fields.any { it.uuid == element.uuid }
     is ExecutionBlock -> executionBlocks.any { it.uuid == element.uuid }
+    is Measure -> measures.any { it.uuid == element.uuid }
     else -> false
 }
 
@@ -61,6 +62,8 @@ class ModelController(
                 behavioursController.dataControllers.forEach { it.refresh() }
                 grainsController.context = data.model
                 grainsController.data = data.model.grains.filtered(searchController.data)
+                measuresController.context = data.model
+                measuresController.data = data.model.measures.filtered(searchController.data)
                 simulationController.context = data.model
 
                 updateTextEncodingVisibility()
@@ -201,6 +204,9 @@ class ModelController(
         blocksController.hidden = !expert
         behavioursHeader.hidden = expert
         behavioursController.hidden = expert
+        // les mesures ne sont pas un concept validé : elles n'apparaissent qu'en mode expert
+        measuresHeader.hidden = !expert
+        measuresController.hidden = !expert
     }
 
     private fun blockLabel(block: ExecutionBlock): String =
@@ -397,6 +403,17 @@ class ModelController(
                         onDuplicateModifier = { data.model.duplicateModifier(it) }
                     )
 
+                    is Measure -> MeasureEditController(
+                        newSelection, data.model, page,
+                        // the preview shows the real grid: its size follows the simulation settings
+                        gridSize = { data.simulation.width to data.simulation.height }
+                    ) { _, new, _ ->
+                        // the identifier belongs to the model: the editor never writes it back
+                        val current = data.model.measures.firstOrNull { it.uuid == new.uuid }
+                        val merged = if (current != null) new.copy(id = current.id) else new
+                        data = data.copy(model = data.model.updateMeasure(current ?: new, merged))
+                    }
+
                     else -> null
                 }
             } catch (e: Throwable) {
@@ -421,6 +438,7 @@ class ModelController(
             fieldsController.updateSelection(newSelection)
             grainsController.updateSelection(newSelection)
             blocksController.updateSelection(newSelection)
+            measuresController.updateSelection(newSelection)
             // the behaviours and the modifiers are rows inside a block now
             ExecutionBlockRows.markSelection(newSelection)
 
@@ -458,6 +476,8 @@ class ModelController(
         is Grain -> grainIcon
         is Behaviour -> behaviourIcon
         is ExecutionBlock -> executionBlockIcon
+        is SimulationModifier -> "sliders-h"
+        is Measure -> "crosshairs"
         else -> ""
     }
 
@@ -475,6 +495,7 @@ class ModelController(
         grainsController.data = data.model.grains.filtered(filter)
         blocksController.data = data.model.executionBlocks.filtered(filter)
         behavioursController.data = data.model.behaviours.filtered(filter)
+        measuresController.data = data.model.measures.filtered(filter)
     }
 
     val addFieldButton = iconButton(Icon("plus"), ElementColor.Primary, true, size = Size.Small) {
@@ -726,6 +747,36 @@ class ModelController(
     val behavioursHeader = sectionHeader(behaviourIcon, "Behaviours", behavioursController, normalBehaviourAddButton)
     val fieldsHeader = sectionHeader(fieldIcon, "Fields", fieldsController, addFieldButton)
 
+    val addMeasureButton = iconButton(Icon("plus"), ElementColor.Primary, true, size = Size.Small) {
+        val measure = data.model.newMeasure(page.i18n("Measure"))
+        this.data = data.addMeasure(measure)
+        selected = measure
+        editionTabPages.selectedPage = editionItem
+    }
+
+    /**
+     * Mesures : un capteur et des propriétés de mesure. Section pliable, ligne sélectionnable,
+     * éditeur à droite — même rangement que les autres sections de l'explorateur. Elle vit à part
+     * des blocs d'exécution : une mesure n'agit pas sur la simulation, elle l'observe.
+     */
+    val measuresController:
+        MultipleController<Measure, GrainModel, Columns, Column, Controller<Measure, GrainModel, Column>> =
+        columnsController(
+            initialList = data.model.measures,
+            initialContext = data.model,
+            onClick = { measure, _ -> selected = measure }
+        ) { measure, previous ->
+            previous ?: MeasureDisplayController(page, measure, data.model).wrap { controller ->
+                controller.onDelete = {
+                    data = data.dropMeasure(controller.data)
+                    selected = null
+                }
+                Column(controller.container, size = ColumnSize.Full)
+            }
+        }
+
+    val measuresHeader = sectionHeader("crosshairs", "Measures", measuresController, addMeasureButton)
+
     init {
         refreshExplorerSections(expertMode)
     }
@@ -740,6 +791,8 @@ class ModelController(
         behavioursController,
         blocksHeader,
         blocksController,
+        measuresHeader,
+        measuresController,
         problemsMessage,
         size = ColumnSize.S3
     ).apply {
