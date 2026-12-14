@@ -1261,21 +1261,18 @@ class ModelController(
             "height", "${kotlin.math.max(34.0, greenTop - chartsBaseTop!!).toInt()}px"
         )
         // deux passes : la première pose une hauteur approchante, la seconde recolle le bas
-        repeat(2) {
-            val green = simulationController.simulationFrame.root.getBoundingClientRect()
-            val blue = chartsFrame.root.getBoundingClientRect()
-            val delta = green.bottom - blue.bottom
-            if (kotlin.math.abs(delta) >= 0.5) {
-                val current = chartsFrame.root.style.height.removeSuffix("px").toDoubleOrNull()
-                    ?: blue.height
-                // arrondi et non troncature : un demi-pixel résiduel restait entre les deux cadres
-                chartsFrame.root.style.setProperty(
-                    "height", "${kotlin.math.round(current + delta).toInt()}px"
-                )
-            }
-        }
+        // Le bas du cadre bleu n'est plus asservi à celui du cadre vert ; on efface la hauteur
+        // qu'une version précédente avait pu imposer.
+        if (chartsFrame.root.style.height.isNotEmpty()) chartsFrame.root.style.removeProperty("height")
         resizeCharts()
     }
+
+    /**
+     * Hauteur de la zone des courbes (barre d'onglets comprise), en pixels. Les courbes
+     * d'agents, de champs et de propriétés n'ont pas besoin d'être plus hautes : le cadre
+     * s'arrête sous la courbe et sa légende.
+     */
+    private val chartsContentHeight = 330.0
 
     fun resizeCharts() {
         // un onglet doit être actif : sans cela les trois pages s'empilent et deux courbes
@@ -1284,11 +1281,10 @@ class ModelController(
         if (!anyActive) {
             ((chartsTabBar.root.querySelector("li a")) as? HTMLElement)?.click()
         }
-        val gridHeight = simulationController.simulationViewController.gridPixelHeight
-        val base = if (gridHeight >= 120) gridHeight.toDouble()
-        else (window.innerHeight * 0.62).coerceAtLeast(240.0)
+        // La hauteur vient du contenu, plus de la grille : le cadre bleu s'arrête sous la courbe
+        // et ses sélecteurs au lieu de descendre jusqu'au bas du cadre de simulation.
         val bar = ((chartsTabBar.root.querySelector(".tabs") ?: chartsTabBar.root) as HTMLElement).offsetHeight
-        val target = (base - bar - 8.0).coerceAtLeast(120.0)
+        val target = (chartsContentHeight - bar - 8.0).coerceAtLeast(120.0)
         chartsTabs.root.style.setProperty("height", "${target.toInt()}px")
         chartsTabs.root.style.setProperty("overflow", "hidden")
         listOf(grainChart, fieldChart, propertyChart).forEach { chart ->
