@@ -987,11 +987,50 @@ class ModelController(
         textEncodingControl.hidden = !simulationController.hasTextProperty
     }
 
+    /**
+     * Hauteur du tracé lui-même (le canevas de la courbe), en pixels, légende non comprise.
+     *
+     * Le cadre bleu ne suit plus le bas du cadre de simulation : il s'arrête sous la courbe et sa
+     * légende, et seule cette hauteur de tracé décide de sa taille. Réglable dans la liste
+     * déroulante de l'en-tête, conservée dans le navigateur et non dans le modèle.
+     */
+    private var chartsPlotHeight: Int = readChartsPlotHeight()
+
+    /** Hauteurs offertes dans la liste déroulante. */
+    private val chartsPlotHeights = listOf(250, 300, 400, 500, 600, 800)
+
+    private companion object {
+        const val CHARTS_PLOT_HEIGHT_KEY = "centyllion.charts.plotHeight"
+        const val CHARTS_PLOT_HEIGHT_DEFAULT = 400
+
+        fun readChartsPlotHeight(): Int =
+            window.localStorage.getItem(CHARTS_PLOT_HEIGHT_KEY)?.toIntOrNull()
+                ?.coerceIn(200, 900) ?: CHARTS_PLOT_HEIGHT_DEFAULT
+    }
+
+    private fun chooseChartsPlotHeight(height: Int) {
+        chartsPlotHeight = height.coerceIn(200, 900)
+        chartsPlotHeightDropdown.text = "$chartsPlotHeight px"
+        window.localStorage.setItem(CHARTS_PLOT_HEIGHT_KEY, chartsPlotHeight.toString())
+        resizeCharts()
+    }
+
+    val chartsPlotHeightDropdown: Dropdown = Dropdown(
+        text = "$chartsPlotHeight px", icon = Icon("arrows-alt-v"), rounded = true
+    ) {
+        chartsPlotHeightDropdown.items = chartsPlotHeights.map { height ->
+            DropdownSimpleItem("$height px", Icon("arrows-alt-v")) { chooseChartsPlotHeight(height) }
+        }
+    }
+
+    val chartsPlotHeightControl: Control = Control(chartsPlotHeightDropdown)
+
     val chartsHeader = Level(
         center = listOf(
             Label(page.i18n("Grains")), exportGrainCsvButton,
             fieldsChartsHeader, exportFieldCsvButton,
-            propertiesChartsHeader, textEncodingControl, exportPropertyCsvButton
+            propertiesChartsHeader, textEncodingControl, exportPropertyCsvButton,
+            chartsPlotHeightControl
         ),
         mobile = true
     )
@@ -1267,13 +1306,6 @@ class ModelController(
         resizeCharts()
     }
 
-    /**
-     * Hauteur de la zone des courbes (barre d'onglets comprise), en pixels. Les courbes
-     * d'agents, de champs et de propriétés n'ont pas besoin d'être plus hautes : le cadre
-     * s'arrête sous la courbe et sa légende.
-     */
-    private val chartsContentHeight = 330.0
-
     fun resizeCharts() {
         // un onglet doit être actif : sans cela les trois pages s'empilent et deux courbes
         // s'affichent l'une sous l'autre (le clic d'initialisation peut précéder le rendu)
@@ -1283,19 +1315,23 @@ class ModelController(
         }
         // La hauteur vient du contenu, plus de la grille : le cadre bleu s'arrête sous la courbe
         // et ses sélecteurs au lieu de descendre jusqu'au bas du cadre de simulation.
-        val bar = ((chartsTabBar.root.querySelector(".tabs") ?: chartsTabBar.root) as HTMLElement).offsetHeight
-        val target = (chartsContentHeight - bar - 8.0).coerceAtLeast(120.0)
-        chartsTabs.root.style.setProperty("height", "${target.toInt()}px")
         chartsTabs.root.style.setProperty("overflow", "hidden")
-        listOf(grainChart, fieldChart, propertyChart).forEach { chart ->
+        val charts = listOf(grainChart, fieldChart, propertyChart)
+        val plot = chartsPlotHeight.toDouble()
+        // la légende ne dépend pas de la hauteur du tracé : on la mesure avant de fixer la zone
+        var legend = 80.0
+        charts.forEach { chart ->
+            val canvas = chart.root.querySelector("canvas") as? HTMLElement
+            if (canvas != null && canvas.offsetHeight > 0) {
+                legend = kotlin.math.max(legend, (chart.root.offsetHeight - canvas.offsetHeight).toDouble())
+            }
+        }
+        chartsTabs.root.style.setProperty("height", "${(plot + legend + 6).toInt()}px")
+        charts.forEach { chart ->
             val parent = chart.root.parentElement
             if (parent is HTMLElement) {
                 val w = parent.offsetWidth - 30.0
-                val canvas = chart.root.querySelector("canvas") as? HTMLElement
-                val extra = if (canvas != null && canvas.offsetHeight > 0)
-                    (chart.root.offsetHeight - canvas.offsetHeight).toDouble() else 80.0
-                val h = target - extra
-                if (w > 0 && h > 60) chart.size = size(w, h)
+                if (w > 0) chart.size = size(w, plot)
             }
         }
     }
