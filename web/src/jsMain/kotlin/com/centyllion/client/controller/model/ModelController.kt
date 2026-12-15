@@ -775,10 +775,10 @@ class ModelController(
         fieldsController,
         behavioursHeader,
         behavioursController,
-        blocksHeader,
-        blocksController,
         measuresHeader,
         measuresController,
+        blocksHeader,
+        blocksController,
         problemsMessage,
         size = ColumnSize.S3
     ).apply {
