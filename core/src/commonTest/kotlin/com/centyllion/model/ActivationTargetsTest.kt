@@ -95,8 +95,8 @@ class ActivationTargetsTest {
 
     @Test
     fun testTheThresholdOfIsActiveIsChecked() {
-        // the type comes first; 4 is not a type (B = 0, M = 1, E = 2, F = 3)
-        assertTrue(validateModifierCondition("IsActive(4, 0)")!!.contains("B (behaviour)"))
+        // the type comes first; 5 is not a type (B = 0, M = 1, E = 2, F = 3, S = 4)
+        assertTrue(validateModifierCondition("IsActive(5, 0)")!!.contains("B (behaviour)"))
         assertTrue(validateModifierCondition("IsActive(true, 0)")!!.contains("not a boolean"))
         assertTrue(validateModifierCondition("IsActive(B)")!!.contains("expects 2 arguments"))
         assertTrue(validateModifierCondition("IsActive(B, true)")!!.contains("integer id"))

@@ -90,7 +90,7 @@ class NetbioDynEvaluator(
     private val dynamicVariables = setOf("step", "x", "y", "z", "current", "B", "M", "E")
 
     /** Codes en lettres des tests d'état et des parois (type, côté). */
-    private val codeLetters = setOf("B", "M", "E", "F", "L", "R", "U", "D", "N", "T")
+    private val codeLetters = setOf("B", "M", "E", "F", "S", "L", "R", "U", "D", "N", "T")
 
     /** Noms d'adresses : `reactive(n)`, `product(n)`, `created(n)` — utilisables seulement
      *  comme argument d'une opération de propriété. */
@@ -123,6 +123,7 @@ class NetbioDynEvaluator(
         "M" -> ActivationTarget.Modifier.numericCode.v
         "E" -> ActivationTarget.Block.numericCode.v
         "F" -> ActivationTarget.Field.numericCode.v
+        "S" -> ActivationTarget.Sensor.numericCode.v
         else -> super.variable(name)
     }
 
@@ -291,6 +292,7 @@ class NetbioDynEvaluator(
                     ActivationTarget.Modifier -> (sim != null && sim.isModifierUsed(id)).v
                     ActivationTarget.Block -> (sim != null && sim.isBlockActive(id)).v
                     ActivationTarget.Field -> (sim != null && sim.isFieldActive(id)).v
+                    ActivationTarget.Sensor -> (sim != null && sim.isMeasureActive(id)).v
                 }
             }
             "IsBehaviourActive" -> {
@@ -704,10 +706,10 @@ class NetbioDynEvaluator(
     private fun activationTargetArgument(name: String, args: List<Value>): ActivationTarget {
         val value = args[0]
         if (value is BooleanValue) throw EvaluationException(
-            "$name expects the type first — $name(B, 2), $name(M, 0), $name(E, 1), $name(F, 0) — not a boolean"
+            "$name expects the type first — $name(B, 2), $name(M, 0), $name(E, 1), $name(F, 0), $name(S, 0) — not a boolean"
         )
         return ActivationTarget.fromNumeric(value.int) ?: throw EvaluationException(
-            "$name expects the type first — B (behaviour), M (modifier), E (execution block) or F (field) — " +
+            "$name expects the type first — B (behaviour), M (modifier), E (execution block), F (field) or S (sensor) — " +
                 "then the identifier, for instance $name(B, 2); got the number ${value.int} as its type"
         )
     }

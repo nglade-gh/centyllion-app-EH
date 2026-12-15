@@ -1,5 +1,6 @@
 package com.centyllion.model
 
+import com.benasher44.uuid.Uuid
 import com.centyllion.expression.parseExpression
 
 import com.centyllion.expression.Expression
@@ -286,9 +287,34 @@ class Simulator(
         .distinctBy { it.name }
         .associate { it.name to PropertyStore(it.type, initialAgents.size) }
 
+    /** Masques d'exécution des mesures, par identité d'élément (MESURES.md §20). */
+    private val sensorMasks = mutableMapOf<Uuid, SensorMask>()
+
     init {
         // la grille de départ : chaque agent reçoit les valeurs par défaut des propriétés de son type
         for (i in agents.indices) if (agents[i] >= 0) resetPropertyValues(i, agents[i])
+        seedSensorMasks()
+    }
+
+    // ---------------------------------------------------------------- masques des mesures
+
+    /**
+     * Le masque d'exécution de [measure] : ses capteurs élémentaires, initialisés depuis le design
+     * et modifiables par les modificateurs. Créé à la demande si le modèle a changé depuis la
+     * construction du simulateur.
+     */
+    fun sensorMask(measure: Measure): SensorMask =
+        sensorMasks.getOrPut(measure.uuid) {
+            SensorMask(simulation.dataSize).also { it.load(measure.designCells(simulation)) }
+        }
+
+    /** Indices des capteurs élémentaires de [measure] à cet instant. */
+    fun sensorCells(measure: Measure): IntArray = sensorMask(measure).cells
+
+    /** Remet chaque masque à son design : au démarrage et à chaque rewind. */
+    private fun seedSensorMasks() {
+        sensorMasks.clear()
+        for (measure in model.measures) sensorMask(measure)
     }
 
     /** True while [oneStep] is running, so reads use the incremented ages. */
@@ -535,6 +561,22 @@ class Simulator(
     private fun modifierSnapshot(): BooleanArray =
         initialModifierEnabled ?: runtimeModifierEnabled.copyOf().also { initialModifierEnabled = it }
 
+    /** État d'activation des mesures à l'exécution, changé par `Set(S, id, ON|OFF)`. */
+    private val runtimeMeasureEnabled: BooleanArray by lazy {
+        BooleanArray(model.measures.size) { model.measures[it].enabled }
+    }
+
+    private var initialMeasureEnabled: BooleanArray? = null
+
+    private fun measureSnapshot(): BooleanArray =
+        initialMeasureEnabled ?: runtimeMeasureEnabled.copyOf().also { initialMeasureEnabled = it }
+
+    /** Vrai quand la mesure [id] est échantillonnée (un id inconnu compte comme active). */
+    fun isMeasureActive(id: Int): Boolean {
+        val index = model.measures.indexOfFirst { it.id == id }
+        return index < 0 || index >= runtimeMeasureEnabled.size || runtimeMeasureEnabled[index]
+    }
+
     /** Run time activation of the modifier with that id (true when the id is unknown). */
     fun isModifierUsed(id: Int): Boolean {
         val index = model.modifiers.indexOfFirst { it.id == id }
@@ -586,6 +628,14 @@ class Simulator(
                 val known = model.fields.any { it.id == id }
                 if (known && (id in inactiveFields) == active) {
                     inactiveFields = if (active) inactiveFields - id else inactiveFields + id
+                    activationChanged = true
+                }
+            }
+            ActivationTarget.Sensor -> {
+                // éteindre une mesure arrête son échantillonnage, pas l'édition de son masque
+                val index = model.measures.indexOfFirst { it.id == id }
+                if (index >= 0 && index < runtimeMeasureEnabled.size && runtimeMeasureEnabled[index] != active) {
+                    runtimeMeasureEnabled[index] = active
                     activationChanged = true
                 }
             }
@@ -884,6 +934,7 @@ class Simulator(
         // the rewind state must be captured before any Set(B|M, id, ON|OFF) runs
         activationSnapshot()
         modifierSnapshot()
+        measureSnapshot()
         blockSnapshot()
         // The step is counted before anything is computed: the state this call leaves behind is
         // the state of step [step]. A formula reading `step` — a behaviour condition, a field
@@ -961,9 +1012,12 @@ class Simulator(
         }
         val samples = mutableMapOf<String, Double>()
         var sampled = false
-        for (measure in model.measures) {
+        model.measures.forEachIndexed { index, measure ->
             val cadence = measure.cadence.coerceAtLeast(1)
-            val due = cadence == 1 || step % cadence == 0
+            // une mesure éteinte n'échantillonne pas : elle garde son dernier échantillon, comme
+            // un pas qui n'est pas multiple de sa cadence
+            val active = index >= runtimeMeasureEnabled.size || runtimeMeasureEnabled[index]
+            val due = active && (cadence == 1 || step % cadence == 0)
             if (due) sampled = true
             for (property in measure.properties) {
                 val key = measure.id.toString() + "/" + property.name
@@ -1579,6 +1633,9 @@ class Simulator(
         // rewind: the activation state comes back to what it was at the start of the run
         activationSnapshot().copyInto(runtimeEnabled)
         modifierSnapshot().copyInto(runtimeModifierEnabled)
+        measureSnapshot().copyInto(runtimeMeasureEnabled)
+        // the masks come back to the design: what the modifiers drew is rewound with the step
+        seedSensorMasks()
         blockSnapshot().copyInto(runtimeBlockEnabled)
         // every field is live again after a rewind
         inactiveFields = emptySet()
