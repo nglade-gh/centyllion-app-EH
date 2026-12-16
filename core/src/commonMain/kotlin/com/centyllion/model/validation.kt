@@ -35,7 +35,75 @@ private fun addNeighbourSetLimitProblem(
     )
 }
 
-fun GrainModel.diagnose(locale: Locale): List<Problem> = buildList {
+/**
+ * Recouvrements entre boundaries aux conditions différentes (GEOMETRY.md §7) : la dernière
+ * l'emporte. [sameGeometry] compare les boundaries d'une même géométrie, sinon celles de
+ * géométries différentes. Sans taille de grille connue (0), rien n'est calculé.
+ */
+private fun addBoundaryOverlapProblems(
+    geometries: List<Geometry>, width: Int, height: Int, locale: Locale,
+    sameGeometry: Boolean, result: MutableList<Problem>
+) {
+    if (width <= 0 || height <= 0) return
+    val entries = ArrayList<Pair<Geometry, Boundary>>()
+    val masks = ArrayList<BooleanArray>()
+    for (geometry in geometries) {
+        if (!geometry.enabled) continue
+        for (boundary in geometry.boundaries) {
+            entries.add(geometry to boundary)
+            masks.add(boundary.designMask(width, height))
+        }
+    }
+    for (i in entries.indices) {
+        for (j in i + 1 until entries.size) {
+            if (sameGeometry != (entries[i].first === entries[j].first)) continue
+            if (entries[i].second.targets == entries[j].second.targets) continue
+            var cells = 0
+            for (cell in masks[i].indices) if (masks[i][cell] && masks[j][cell]) cells += 1
+            if (cells > 0) result.add(
+                Problem(
+                    entries[j].first, "Boundaries",
+                    locale.i18n(
+                        "The boundaries '%0' and '%1' overlap on %2 cells: the last one wins",
+                        entries[i].second.label, entries[j].second.label, cells
+                    ),
+                    warning = true
+                )
+            )
+        }
+    }
+}
+
+/** Agents de la grille initiale posés sur une case-frontière : retirés au départ (GEOMETRY.md §3). */
+private fun addBoundaryAgentProblems(
+    geometries: List<Geometry>, width: Int, height: Int, agents: List<Int>, locale: Locale,
+    result: MutableList<Problem>
+) {
+    if (width <= 0 || height <= 0 || agents.isEmpty()) return
+    for (geometry in geometries) {
+        if (!geometry.enabled) continue
+        val mask = geometry.mask(width, height)
+        var count = 0
+        for (cell in mask.indices) if (mask[cell] && cell < agents.size && agents[cell] >= 0) count += 1
+        if (count > 0) result.add(
+            Problem(
+                geometry, "Boundaries",
+                locale.i18n(
+                    "Initial agents on the boundary of the geometry '%0': %1 (removed at start)",
+                    geometry.label, count
+                ),
+                warning = true
+            )
+        )
+    }
+}
+
+fun GrainModel.diagnose(
+    locale: Locale,
+    width: Int = 0,
+    height: Int = 0,
+    initialAgents: List<Int>? = null,
+): List<Problem> = buildList {
     grains.forEach { it.diagnose(this@diagnose, locale, this) }
     // un nom de propriété porte un seul type dans tout le modèle : c'est ce qui permet de le
     // stocker une fois, et de transférer une valeur d'un type d'agent à un autre
@@ -64,10 +132,191 @@ fun GrainModel.diagnose(locale: Locale): List<Problem> = buildList {
     behaviours.forEach { it.diagnose(this@diagnose, locale, this) }
     fields.forEach { it.diagnose(this@diagnose, locale, this) }
     modifiers.forEach { it.diagnose(locale, this) }
+    measures.forEach { it.diagnose(this@diagnose, locale, this) }
+    geometries.forEach { it.diagnose(this@diagnose, locale, this, width, height) }
+    // recouvrement entre géométries différentes : la dernière de la liste l'emporte
+    addBoundaryOverlapProblems(geometries, width, height, locale, sameGeometry = false, this)
+    if (initialAgents != null) addBoundaryAgentProblems(geometries, width, height, initialAgents, locale, this)
+}
+
+/**
+ * Diagnostics d'une mesure : une mesure qui n'observe rien, une forme dégénérée, une propriété
+ * incomplète ou qui cite un agent ou une propriété d'agent inexistants, une cadence nulle.
+ *
+ * Aucune de ces erreurs n'empêche le chargement : la valeur fautive vaut simplement 0 à
+ * l'exécution. C'est justement pourquoi elles doivent être dites ici — une courbe plate passerait
+ * sinon pour un résultat.
+ */
+fun Measure.diagnose(model: GrainModel, locale: Locale, result: MutableList<Problem>) {
+    if (name.isBlank()) {
+        result.add(Problem(this, "Name", locale.i18n("A sensor has no name")))
+    }
+
+    if (model.measures.count { it.name == name && name.isNotBlank() } > 1) {
+        result.add(
+            Problem(
+                this, "Name",
+                locale.i18n(
+                    "The sensor name '%0' is used twice: measure(id, \"name\") would be ambiguous", name
+                )
+            )
+        )
+    }
+
+    if (shapes.isEmpty()) {
+        result.add(
+            Problem(
+                this, "Shapes",
+                locale.i18n("The sensor '%0' observes nothing: add a shape", label),
+                warning = true
+            )
+        )
+    }
+
+    shapes.forEach { shape ->
+        when (shape) {
+            is MeasureShape.Circle -> if (shape.radius < 1) {
+                result.add(
+                    Problem(
+                        this, "Shapes",
+                        locale.i18n(
+                            "A circle of radius %0 at (%1, %2) observes no cell: the radius must be at least 1",
+                            shape.radius, shape.cx, shape.cy
+                        )
+                    )
+                )
+            }
+            is MeasureShape.Stencil -> if (parseStencil(shape.text) is StencilParse.Rejected) {
+                result.add(
+                    Problem(
+                        this, "Shapes",
+                        locale.i18n("The stencil placed at (%0, %1) cannot be read", shape.x, shape.y)
+                    )
+                )
+            }
+            else -> Unit
+        }
+    }
+
+    if (cadence < 1) {
+        result.add(
+            Problem(this, "Cadence", locale.i18n("The cadence must be at least one step, not %0", cadence))
+        )
+    }
+
+    val names = mutableSetOf<String>()
+    properties.forEach { property ->
+        val label = property.name.ifBlank { "?" }
+        when {
+            property.name.isBlank() -> result.add(
+                Problem(this, "Properties", locale.i18n("A sensor property has no name"))
+            )
+            !names.add(property.name) -> result.add(
+                Problem(
+                    this, "Properties",
+                    locale.i18n("The sensor declares the property '%0' twice", property.name)
+                )
+            )
+            property.operation == MeasureOperation.COUNT || property.operation == MeasureOperation.DENSITY -> {
+                val grain = property.grain
+                when {
+                    grain == null -> result.add(
+                        Problem(
+                            this, "Properties",
+                            locale.i18n("The property '%0' needs an agent type", label)
+                        )
+                    )
+                    model.grainForId(grain) == null -> result.add(
+                        Problem(
+                            this, "Properties",
+                            locale.i18n("The property '%0' cites the agent type %1, which does not exist", label, grain)
+                        )
+                    )
+                }
+            }
+            property.operation == MeasureOperation.AREA -> {}
+            else -> {
+                val name = property.property
+                when {
+                    name.isNullOrBlank() -> result.add(
+                        Problem(
+                            this, "Properties",
+                            locale.i18n("The property '%0' needs an agent property name", label)
+                        )
+                    )
+                    model.grains.none { it.property(name) != null } -> result.add(
+                        Problem(
+                            this, "Properties",
+                            locale.i18n("No agent type declares the property '%0', read by the measure property '%1'", name, label)
+                        )
+                    )
+                }
+            }
+        }
+    }
 }
 
 fun Grain.hasNoError(model: GrainModel, locale: Locale) =
     buildList { diagnose(model,locale, this) }.isEmpty()
+
+/**
+ * Ce que le diagnostic dit d'une géométrie : boundaries vides ou dégénérées, cibles qui citent
+ * un agent ou un champ inexistant, mode D sans valeur, valeur sans D (GEOMETRY.md §7).
+ */
+fun Geometry.diagnose(
+    model: GrainModel, locale: Locale, result: MutableList<Problem>,
+    width: Int = 0, height: Int = 0,
+) {
+    if (name.isBlank()) {
+        result.add(Problem(this, "Name", locale.i18n("A geometry has no name")))
+    }
+    if (boundaries.isEmpty()) {
+        result.add(
+            Problem(this, "Boundaries", locale.i18n("The geometry '%0' has no boundary", label), warning = true)
+        )
+    }
+    boundaries.forEach { boundary ->
+        val label = boundary.label
+        if (boundary.shapes.isEmpty()) {
+            result.add(
+                Problem(
+                    this, "Boundaries",
+                    locale.i18n("The boundary '%0' observes no cell", label), warning = true
+                )
+            )
+        }
+        boundary.shapes.forEach { shape ->
+            when (shape) {
+                is MeasureShape.Circle -> if (shape.radius < 1) result.add(
+                    Problem(this, "Boundaries", locale.i18n("A circle of radius %0 at (%1, %2) observes no cell: the radius must be at least 1", shape.radius, shape.cx, shape.cy))
+                )
+                is MeasureShape.Stencil -> if (parseStencil(shape.text) is StencilParse.Rejected) result.add(
+                    Problem(this, "Boundaries", locale.i18n("The stencil placed at (%0, %1) cannot be read", shape.x, shape.y))
+                )
+                else -> Unit
+            }
+        }
+        boundary.targets.forEach { target ->
+            when (target) {
+                is BoundaryTarget.Agent -> if (target.grain != null && model.grainForId(target.grain) == null) result.add(
+                    Problem(this, "Targets", locale.i18n("The geometry cites the agent type %0, which does not exist", target.grain))
+                )
+                is BoundaryTarget.Field -> {
+                    if (target.field != null && model.fields.none { it.id == target.field }) result.add(
+                        Problem(this, "Targets", locale.i18n("The geometry cites the field %0, which does not exist", target.field))
+                    )
+                    if (target.mode == BoundaryFieldMode.DIRICHLET && target.value == null) result.add(
+                        Problem(this, "Targets", locale.i18n("A Dirichlet boundary on a field needs a value"))
+                    )
+                    if (target.mode != BoundaryFieldMode.DIRICHLET && target.value != null) result.add(
+                        Problem(this, "Targets", locale.i18n("A value only makes sense for a Dirichlet boundary"))
+                    )
+                }
+            }
+        }
+    }
+    addBoundaryOverlapProblems(listOf(this), width, height, locale, sameGeometry = true, result)
+}
 
 fun Grain.diagnose(model: GrainModel, locale: Locale, result: MutableList<Problem>) {
     if (halfLife < 0) {

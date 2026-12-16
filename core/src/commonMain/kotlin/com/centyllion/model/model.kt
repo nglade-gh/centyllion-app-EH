@@ -934,6 +934,16 @@ data class GrainModel(
     val fields: List<Field> = emptyList(),
     /** Simulation modifiers, applied once per step outside any cell. */
     val modifiers: List<SimulationModifier> = emptyList(),
+    /**
+     * Mesures — capteurs et propriétés de mesure. Absent des fichiers écrits avant les mesures :
+     * un modèle sans `measures` se charge exactement comme avant.
+     */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val measures: List<Measure> = emptyList(),
+    /**
+     * Géométries — boundaries et conditions aux limites intérieures. Absent des fichiers écrits
+     * avant les géométries : un modèle sans `geometries` se charge exactement comme avant.
+     */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val geometries: List<Geometry> = emptyList(),
     @Transient override val uuid: Uuid = uuid4(),
 ) : ModelElement {
 
@@ -1085,6 +1095,7 @@ data class GrainModel(
         else grains.find { it.uuid == uuid }
             ?: behaviours.find { it.uuid == uuid }
             ?: fields.find { it.uuid == uuid }
+            ?: measures.find { it.uuid == uuid }
 
     fun grainForId(id: Int) = grains.find { it.id == id }
 
@@ -1244,6 +1255,53 @@ data class GrainModel(
 
         return copy(behaviours = newBehaviours)
     }
+
+    fun measureForId(id: Int) = measures.find { it.id == id }
+
+    fun availableMeasureName(prefix: String = "Sensor"): String =
+        availableName(measures.map(Measure::name), prefix)
+
+    fun availableMeasureId(): Int = availableId(measures.map(Measure::id))
+
+    fun newMeasure(prefix: String = "Sensor") =
+        Measure(id = availableMeasureId(), name = availableMeasureName(prefix))
+
+    fun measureIndex(measure: Measure) = measures.identityFirstIndexOf(measure)
+
+    fun updateMeasure(old: Measure, new: Measure): GrainModel {
+        val index = measureIndex(old)
+        if (index < 0) return this
+
+        val newMeasures = measures.toMutableList()
+        newMeasures[index] = new
+        return copy(measures = newMeasures)
+    }
+
+    fun dropMeasure(measure: Measure): GrainModel =
+        copy(measures = measures.filter { it.uuid != measure.uuid })
+
+    fun geometryForId(id: Int) = geometries.find { it.id == id }
+
+    fun availableGeometryName(prefix: String = "Geometry"): String =
+        availableName(geometries.map(Geometry::name), prefix)
+
+    fun availableGeometryId(): Int = availableId(geometries.map(Geometry::id))
+
+    fun newGeometry(prefix: String = "Geometry") =
+        Geometry(id = availableGeometryId(), name = availableGeometryName(prefix))
+
+    fun geometryIndex(geometry: Geometry) = geometries.identityFirstIndexOf(geometry)
+
+    fun updateGeometry(old: Geometry, new: Geometry): GrainModel {
+        val index = geometryIndex(old)
+        if (index < 0) return this
+        val newGeometries = geometries.toMutableList()
+        newGeometries[index] = new
+        return copy(geometries = newGeometries)
+    }
+
+    fun dropGeometry(geometry: Geometry): GrainModel =
+        copy(geometries = geometries.filter { it.uuid != geometry.uuid })
 
     /**
      * Does the given [grain] may change count over the course of a simulation ?
@@ -1783,6 +1841,24 @@ data class ModelAndSimulation(
 
     fun dropBehaviour(behaviour: Behaviour): ModelAndSimulation =
         updateModel(model.dropBehaviour(behaviour))
+
+    fun addMeasure(measure: Measure): ModelAndSimulation =
+        updateModel(model.copy(measures = model.measures + measure))
+
+    fun updateMeasure(old: Measure, new: Measure): ModelAndSimulation =
+        updateModel(model.updateMeasure(old, new))
+
+    fun dropMeasure(measure: Measure): ModelAndSimulation =
+        updateModel(model.dropMeasure(measure))
+
+    fun addGeometry(geometry: Geometry): ModelAndSimulation =
+        updateModel(model.copy(geometries = model.geometries + geometry))
+
+    fun updateGeometry(old: Geometry, new: Geometry): ModelAndSimulation =
+        updateModel(model.updateGeometry(old, new))
+
+    fun dropGeometry(geometry: Geometry): ModelAndSimulation =
+        updateModel(model.dropGeometry(geometry))
 
     companion object {
         val empty = ModelAndSimulation(GrainModel.empty, Simulation.empty)

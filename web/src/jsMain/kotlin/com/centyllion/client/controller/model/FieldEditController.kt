@@ -158,11 +158,12 @@ class FieldEditController (
 
     val metaActionsTable = Table(
         body = listOf(
-            helpLine("Set(B|M|E|F, id, ON|OFF)", "Switches a behaviour, a modifier, an execution block or a field on or off (simulation modifier only)"),
+            helpLine("Set(B|M|E|F|S|G, id, ON|OFF)", "Switches a behaviour, a modifier, an execution block, a field, a sensor or a geometry on or off (simulation modifier only)"),
             helpLine("SetBoundary(ObjectType, [id,] Boundary, Mode[, valeur])", "Changes a wall during the run. ObjectType: A agent, B behaviour, E block, F field; Boundary: L, R, U, D; Mode: N closed, T toric, D Dirichlet (fields, followed by the imposed value). Without an identifier the wall applies to every element of the family — not to element 0"),
+            helpLine("SetBoundary(G, id, champ, Mode[, valeur])", "Changes the state of a field for every boundary of geometry id: Mode N (no flux), T (transparent) or D with its value"),
             helpLine("GetBoundaryType(ObjectType, id, Boundary)", "0 closed, 1 toric, 2 Dirichlet — state test, modifier condition only"),
             helpLine("GetBoundaryValue(Boundary, id)", "Imposed value of that wall of a field, 0 when the wall is not of Dirichlet"),
-            helpLine("IsActive(B|M|F, id)", "1 when that behaviour, modifier or field is active"),
+            helpLine("IsActive(B|M|E|F|S|G, id)", "1 when that behaviour, modifier, execution block, field, sensor or geometry is active"),
             helpLine("IsVisible(id), IsToricSelectionOn(), IsOverwritingOn()", "State tests of the view"),
             helpLine("Pause(), Pause(t), RunOneStep, RunNStep(n), Rewind, Restart", "Control of the run"),
             helpLine("Capture(), AddRect, AddCircle, EraseRect, EraseCircle, DrawLine", "Capture and drawing on the grid"),
@@ -203,6 +204,9 @@ class FieldEditController (
                 helpLine("floor(x), ceil(x), round(x)", "Floor, ceil and round functions"),
                 helpLine("ln(x), log(x, base)", "Logarithmic functions"),
                 helpLine("min(a1, ..., an), max(a1, ..., an)", "Min and max functions"),
+                helpLine("v * 2, 2 * v, v + w, v - w", "Vector arithmetic: a vector multiplied by a number, added to or subtracted from a vector of the same size. v * w is refused: use dot or cross"),
+                helpLine("dot(a, b)", "Scalar product of two vectors: a1*b1 + a2*b2 (+ a3*b3), a number"),
+                helpLine("cross(a, b)", "Vector product of two three-component vectors: (a2*b3-a3*b2, a3*b1-a1*b3, a1*b2-a2*b1)"),
                 helpLine("+, add(a, b)", "Numbers: sum. As soon as a string is involved: concatenation — « a » + 1 gives « a1 », add(« a », 1) the same"),
                 helpLine("and(a, b), or(a, b), xor(a, b), not(a)", "Logical functions on booleans. The operators && and || exist, but not xor: xor(a, b) is the exclusive or"),
                 helpLine("subStr(text, start[, length]), extract(…)", "Extracts a substring. start is 1-based, as in R: subStr(\"abcdef\", 2, 3) gives « bcd »; without length, up to the end"),
