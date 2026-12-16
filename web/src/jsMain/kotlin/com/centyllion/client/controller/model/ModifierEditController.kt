@@ -177,7 +177,7 @@ class ModifierEditController(
                 helpLine("Set(F, id, ON|OFF)", "Freezes the field id (OFF): it keeps its values and stops producing, diffusing and decaying; ON resumes it where it stopped, for instance %0.", "Set(F, 1, OFF) / Set(F, 1, ON)"),
                 helpLine("Set(E, id, ON|OFF)", "Allume ou éteint un bloc d'exécution : éteint, ses comportements et ses modificateurs ne s'exécutent plus, par exemple %0.", "Set(E, 1, OFF) / Set(E, 1, ON)"),
                 helpLine("Set(G, id, ON|OFF)", "Allume ou éteint une géométrie : éteinte, ses cases reviennent au domaine et ses voisins redeviennent accessibles, par exemple %0.", "Set(G, 0, OFF) / Set(G, 0, ON)"),
-                helpLine("SetBoundary(G, id, champ, Mode[, valeur])", "Change l'état d'un champ pour toutes les boundaries de la géométrie id : Mode N (aucun flux), T (transparent) ou D avec sa valeur, par exemple %0. L'effet vaut au pas suivant et le rewind l'efface.", "SetBoundary(G, 0, 1, D, 0.5)"),
+                helpLine("SetBoundary(G, id, champ, Mode[, valeur])", "Change l'état d'un champ (ou de tous, champ = -1) sur la géométrie id : Mode N (aucun flux), T (transparent) ou D avec sa valeur, par exemple %0. L'effet vaut au pas suivant et le rewind l'efface.", "SetBoundary(G, 0, 1, D, 0.5)"),
             ),
             fullWidth = true, striped = true
         ),
