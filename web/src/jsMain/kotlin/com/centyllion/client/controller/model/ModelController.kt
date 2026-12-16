@@ -4,6 +4,7 @@ import bulma.*
 import kotlinx.browser.document
 import org.w3c.dom.HTMLInputElement
 import org.w3c.dom.HTMLLabelElement
+import com.centyllion.client.ExpertiseMode
 import com.centyllion.client.capture.loadRecordingSettings
 import com.centyllion.client.capture.saveRecordingSettings
 import com.centyllion.client.controller.utils.SearchController
@@ -113,64 +114,75 @@ class ModelController(
         problemsTable.body = problems.map { it.toBulma() }
     }
 
-    /** Set while reverting the speed switch, to avoid re-entering this observable body. */
-    private var revertingExpertMode = false
+    /** Set while reverting the mode list, to avoid re-entering this observable body. */
+    private var revertingMode = false
 
-    /** Called when the switch request is cancelled, so the page puts its switch back. */
-    var onExpertModeRefused: () -> Unit = {}
+    /** Called when a mode request is cancelled, so the page puts its list back. */
+    var onModeRefused: (ExpertiseMode) -> Unit = {}
 
-    var expertMode: Boolean by observable(false) { _, old, new ->
-        if (revertingExpertMode) {
-            revertingExpertMode = false
+    /** Expertise level of the interface; it changes UI access, never the model content. */
+    var mode: ExpertiseMode by observable(ExpertiseMode.Beginner) { _, old, new ->
+        if (revertingMode) {
+            revertingMode = false
             return@observable
         }
         if (old == new) return@observable
 
-        // the graphical predicates stay active in expert mode: ask what to do with them
+        // graphical predicates stay active when the expert syntax appears: ask what to do
         val behaviourEditor = editorController as? BehaviourEditController
-        if (new && behaviourEditor != null && behaviourEditor.hasGraphicalPredicates()) {
-            askAboutPredicates(behaviourEditor)
+        if (new == ExpertiseMode.Expert && old != ExpertiseMode.Expert &&
+            behaviourEditor != null && behaviourEditor.hasGraphicalPredicates()
+        ) {
+            askAboutPredicates(behaviourEditor, old, new)
             return@observable
         }
-        // the normal mode knows a single mandatory block: leaving the expert mode on a model
-        // that has several blocks would silently change what runs, so it is asked first
-        if (!new && !data.model.isSingleMandatoryBlock()) {
-            askAboutBlocks()
+        // the non-expert modes know a single mandatory block: leaving the expert mode on a
+        // model that has several blocks would silently change what runs, so it is asked first
+        if (new != ExpertiseMode.Expert && old == ExpertiseMode.Expert && !data.model.isSingleMandatoryBlock()) {
+            askAboutBlocks(old, new)
             return@observable
         }
-        applyExpertMode(new)
+        applyMode(new)
     }
 
-    /** Applies the expert mode to the current editor (graphical predicates already handled). */
-    private fun applyExpertMode(value: Boolean) {
+    /** Applies the expertise level to the current editor (graphical predicates already handled). */
+    private fun applyMode(value: ExpertiseMode) {
         refreshFieldPanels()
         refreshExplorerSections(value)
         when (val c = editorController) {
-            is BehaviourEditController -> c.expertMode = value
-            is GrainEditController -> c.expertMode = value
-            is GeometryEditController -> c.expertMode = value
+            is BehaviourEditController -> c.mode = value
+            is GrainEditController -> c.mode = value
+            is GeometryEditController -> c.expertMode = value == ExpertiseMode.Expert
             else -> {}
         }
+        // an element of a hidden section must not stay open in the edition pane
+        val hidden = when (selected) {
+            is Field -> !value.showsFields
+            is Geometry -> !value.showsGeometries
+            is SimulationModifier -> !value.showsModifiers
+            else -> false
+        }
+        if (hidden) selected = null
     }
 
     /**
-     * Normal -> expert with configured graphical predicates: they would keep acting silently,
-     * so the user clears them, converts them into the formula, or cancels the switch.
+     * Graphical/Advanced -> Expert with configured graphical predicates: they would keep acting
+     * silently, so the user clears them, converts them into the formula, or cancels the change.
      */
-    private fun askAboutPredicates(editor: BehaviourEditController) {
+    private fun askAboutPredicates(editor: BehaviourEditController, previous: ExpertiseMode, target: ExpertiseMode) {
         val clear = Button(page.i18n("Clear"), color = ElementColor.Warning) {
             editor.clearGraphicalPredicates()
-            applyExpertMode(true)
+            applyMode(target)
         }
         val convert = Button(page.i18n("Convert"), color = ElementColor.Primary) {
             editor.convertPredicatesToFormula()
-            applyExpertMode(true)
+            applyMode(target)
         }
         val cancel = Button(page.i18n("Cancel")) {
-            // stay in normal mode: drop the request and let the page reset its switch
-            revertingExpertMode = true
-            expertMode = false
-            onExpertModeRefused()
+            // stay in the previous mode: drop the request and let the page reset its list
+            revertingMode = true
+            mode = previous
+            onModeRefused(previous)
         }.apply { root.style.marginLeft = "1.5rem" }
 
         val body = listOf(
@@ -181,19 +193,19 @@ class ModelController(
     }
 
     /**
-     * Leaving the expert mode on a model that uses execution blocks: the normal mode shows one
-     * mandatory block holding everything, so the names, the predicates, the probabilities and
+     * Leaving the expert mode on a model that uses execution blocks: the non-expert modes show
+     * one mandatory block holding everything, so the names, the predicates, the probabilities and
      * the order of the blocks are lost. The user chooses, nothing is converted silently.
      */
-    private fun askAboutBlocks() {
+    private fun askAboutBlocks(previous: ExpertiseMode, target: ExpertiseMode) {
         val merge = Button(page.i18n("Merge into one block"), color = ElementColor.Warning) {
             data = data.copy(model = data.model.asSingleMandatoryBlock())
-            applyExpertMode(false)
+            applyMode(target)
         }
         val cancel = Button(page.i18n("Stay in expert mode")) {
-            revertingExpertMode = true
-            expertMode = true
-            onExpertModeRefused()
+            revertingMode = true
+            mode = previous
+            onModeRefused(previous)
         }.apply { root.style.marginLeft = "1.5rem" }
 
         val body = listOf(
@@ -202,13 +214,18 @@ class ModelController(
         page.modalDialog(page.i18n("Execution blocks"), body, merge, cancel)
     }
 
-    /** The two explorers: blocks and modifiers in expert mode, the plain behaviours otherwise. */
-    private fun refreshExplorerSections(expert: Boolean) {
+    /** The two explorers: blocks (with modifiers) in expert mode, the plain behaviours otherwise. */
+    private fun refreshExplorerSections(value: ExpertiseMode) {
+        val expert = value == ExpertiseMode.Expert
         blocksHeader.hidden = !expert
         blocksController.hidden = !expert
         behavioursHeader.hidden = expert
         behavioursController.hidden = expert
-        // les mesures sont accessibles en mode normal (NF d25cf560) ; les modificateurs, non
+        fieldsHeader.hidden = !value.showsFields
+        fieldsController.hidden = !value.showsFields
+        geometriesHeader.hidden = !value.showsGeometries
+        geometriesController.hidden = !value.showsGeometries
+        // les mesures sont accessibles dans les trois modes
         measuresHeader.hidden = false
         measuresController.hidden = false
     }
@@ -332,12 +349,12 @@ class ModelController(
                         if (current != null) data = data.updateField(current, new.copy(id = current.id))
                     }
 
-                    is Grain -> GrainEditController(newSelection, data.model, page, expertMode) { _, new, _ ->
+                    is Grain -> GrainEditController(newSelection, data.model, page, mode) { _, new, _ ->
                         val current = data.model.grains.firstOrNull { it.uuid == new.uuid }
                         if (current != null) data = data.updateGrain(current, new.copy(id = current.id))
                     }
 
-                    is Behaviour -> BehaviourEditController(newSelection, data.model, page, expertMode) { _, new, _ ->
+                    is Behaviour -> BehaviourEditController(newSelection, data.model, page, mode) { _, new, _ ->
                         // the identifier belongs to the model; the editor now owns the activation
                         // switch too, like the block and modifier editors. The block that owns the
                         // behaviour holds its own copy: both are updated together.
@@ -398,7 +415,7 @@ class ModelController(
 
                     is Geometry -> GeometryEditController(
 
-                        newSelection, data.model, page, expertMode,
+                        newSelection, data.model, page, mode == ExpertiseMode.Expert,
 
                         gridSize = { data.simulation.width to data.simulation.height }
 
@@ -709,7 +726,7 @@ class ModelController(
      * explorer, they live inside the blocks. The tutorials point at that button.
      */
     val addBehaviourButton: Button
-        get() = if (expertMode) (ExecutionBlockRows.firstAddBehaviourButton() ?: addBlockButton)
+        get() = if (mode == ExpertiseMode.Expert) (ExecutionBlockRows.firstAddBehaviourButton() ?: addBlockButton)
         else normalBehaviourAddButton
 
     /** Row of a behaviour in the explorer (inside its block), for the tutorials. */
@@ -872,7 +889,7 @@ class ModelController(
     val geometriesHeader = sectionHeader("vector-square", "Geometries", geometriesController, addGeometryButton)
 
     init {
-        refreshExplorerSections(expertMode)
+        refreshExplorerSections(mode)
     }
 
     val leftColumn = Column(
@@ -1590,7 +1607,7 @@ class ModelController(
             (page as? com.centyllion.client.page.ShowPage)?.let { show ->
                 chartsToolsRow.root.appendChild(show.undoButton.root)
                 chartsToolsRow.root.appendChild(show.redoButton.root)
-                chartsToolsRow.root.appendChild(show.expertModeSwitch.root)
+                chartsToolsRow.root.appendChild(show.modeSelect.root)
             }
             alignChartsFrame()
         }, 250)
