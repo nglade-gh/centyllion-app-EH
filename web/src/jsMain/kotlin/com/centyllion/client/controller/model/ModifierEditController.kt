@@ -66,7 +66,7 @@ class ModifierEditController(
     }
 
     val enabledSwitch = Switch(
-        text = "", checked = data.enabled, rounded = true, outlined = true
+        page.i18n("Active"), checked = data.enabled, rounded = true, outlined = true
     ) { _, checked -> this.data = this.data.copy(enabled = checked) }
 
     val formulaController = formulaStringController(data.formula, page.i18n("Condition")) { _, new, _ ->
@@ -96,11 +96,38 @@ class ModifierEditController(
         page.modalDialog(page.i18n(title), sections, Button(page.i18n("Close"), color = ElementColor.Primary) {})
     }
 
-    private val conditionHelp = predicateHelpSection(page)
+    private val conditionHelp = Section(
+        p(page.i18n("Evaluated once per step, outside any cell. The variables and functions that depend on a cell therefore take explicit coordinates.")),
+        p(page.i18n("The formula must be a logical predicate returning true or false; the mathematical operators and functions (abs, min, max, sin, cos, log…) are available.")),
+        SubTitle(page.i18n("Variables and functions")),
+        Table(
+            body = listOf(
+                helpLine("step", "Number of the current step"),
+                helpLine("agent(x, y)", "Type of the agent at the cell (x, y), -1 when the cell is empty"),
+                helpLine("ageAt(x, y)", "Age of the agent at the absolute cell (x, y), 0 when the cell is empty"),
+                helpLine("count(id, x, y)", "Number of neighbours of type id around the cell (x, y)"),
+                helpLine("field(id, x, y)", "Value of the field id at the cell (x, y)"),
+                helpLine("IsBehaviourActive(id)", "1 quand le comportement id est actif, 0 sinon — identique à IsActive(B, id)"),
+                helpLine("IsModifierActive(id)", "1 quand le modificateur id est actif, 0 sinon — identique à IsActive(M, id)"),
+                helpLine("IsToricSelectionOn()", "1 quand le commutateur « Torique » de la barre d'édition est enclenché, 0 sinon"),
+                helpLine("IsOverwritingOn()", "1 quand le commutateur « Écraser » de la barre d'édition est enclenché, 0 sinon"),
+                helpLine("IsVisible(id)", "1 quand les agents de type id sont visibles dans la vue de simulation, 0 sinon"),
+                helpLine("IsActive(ObjectType, id)", "ObjectType : B = comportement, M = modificateur, E = bloc d'exécution, F = champ, S = mesure (capteur), G = géométrie ; 1 quand cet élément est actif"),
+                helpLine("GetBoundaryType(ObjectType, id, Boundary)", "ObjectType : A = agent, B = comportement, F = champ ; Boundary : L = gauche, R = droite, U = haut, D = bas. Retour : 0 paroi fermée, 1 torique, 2 Dirichlet"),
+                helpLine("GetBoundaryValue(Boundary, id)", "Valeur imposée par cette paroi du champ id ; 0 quand la paroi n'est pas de Dirichlet. Boundary : L, R, U, D"),
+            ),
+            fullWidth = true, striped = true
+        ),
+        p("Autorisé ici : step, agent(x, y), ageAt(x, y), count(id, x, y), field(id, x, y), les huit tests d'état (Is*, GetBoundary*), les opérateurs et fonctions mathématiques, et les fonctions de texte et de booléens (subStr, extract, insert, length, texte[i], add, asNumeric, and, or, xor, not) — elles s'écrivent partout."),
+        p("Les identifiants sont obligatoires : GetBoundaryType(ObjectType, id, Boundary) et GetBoundaryValue(Boundary, id) disent toujours de quel objet on lit la paroi — un type d'agent, un comportement ou un champ. Les formes courtes GetBoundaryType(F, L) et GetBoundaryValue(L), qui lisaient silencieusement l'élément 0, ne sont plus acceptées : elles cachaient l'objet testé."),
+        p("Interdit ici : get(\"masse\", reactive(n)) et age(n) — il n'y a pas de case, donc pas de réactif ; x, y et z — mêmes raisons ; countEmpty(), onAgent() et les prédicats d'ensemble hasAnyOf/hasAllOf/hasOnly/hasExactly — ils décrivent un voisinage, qui n'existe qu'autour d'une case."),
+        p(page.i18n("The tests whose name begins with Is are written here, in the condition of the modifier, and nowhere else: an actions formula refuses them, and so does the condition of a behaviour.")),
+        p(page.i18n("Coordinates are wrapped around the grid (toroidal). There is no x, y, z variable and no age(n): those depend on the cell of a behaviour."))
+    )
 
     private val modifierActionsHelp = Section(
         p(page.i18n("The actions are executed at the beginning of each step, before the behaviours, when the condition is true.")),
-        p(page.i18n("Only meta-actions are allowed here: they act on the simulation as a whole, not on one cell.")),
+        p("Un modificateur accepte les méta-actions (elles agissent sur la simulation entière) et aussi les actions de case : Add, Remove, Move, SetField, AddField, ClearField."),
         p(page.i18n("One command per line, nothing to write at the end; two commands on the same line are separated by a semicolon. A comma no longer separates two commands: it is refused with the expected form in the message, and only a last comma with nothing after it is ignored.")),
         p(page.i18n("Meta-functions and meta-tests start with a capital letter (Pause, RunNStep, IsVisible); the functions used in the conditions and in the arguments stay in lower case (abs, min, max, sin, cos, count, field, age, agent).")),
         p(page.i18n("pause() in lower case is still accepted for the models already recorded, but it is obsolete: write Pause().")),
@@ -140,13 +167,35 @@ class ModifierEditController(
                 helpLine("EraseRect(x1, y1, x2, y2[, fill])\nEraseRect(id, x1, y1, x2, y2[, fill])", "Erases every agent of the rectangle, or only the agents of type id; fill false erases the border only, for instance %0.", "EraseRect(0, 0, 9, 9) / EraseRect(1, 0, 0, 9, 9, false)"),
                 helpLine("EraseCircle(x, y, radius[, fill])\nEraseCircle(id, x, y, radius[, fill])", "Erases every agent of the disc, or only the agents of type id; fill false erases the ring only, for instance %0.", "EraseCircle(50, 50, 5) / EraseCircle(1, 50, 50, 5, false)"),
                 helpLine("Erase(id)", "Erases every agent of type id in the whole environment, for instance %0.", "Erase(1)"),
-                helpLine("Set(B|M|E|F, id, ON|OFF)", "Turns the behaviour (B), the simulation modifier (M), the execution block (E) or the field (F) id on (ON) or off (OFF), for instance %0.", "Set(E, 1, OFF)"),
+                helpLine("Remove(id, dx, dy) / Move(id, dx1, dy1, dx2, dy2)", "Détruit un agent, ou le déplace d'une case à une autre"),
+                helpLine("SetField(id, dx, dy, valeur) / AddField(id, dx, dy, delta) / ClearField(id, dx, dy)", "Fixe, augmente ou remet à zéro la valeur d'un champ sur une case"),
+                helpLine("Set(B, id, ON)", "Activates the behaviour id, for instance %0.", "Set(B, 2, ON)"),
+                helpLine("Set(B, id, OFF)", "Inactivates the behaviour id, for instance %0.", "Set(B, 2, OFF)"),
+                helpLine("Set(M, id, ON)", "Activates the simulation modifier id, for instance %0.", "Set(M, 0, ON)"),
+                helpLine("Set(M, id, OFF)", "Inactivates the simulation modifier id, for instance %0.", "Set(M, 0, OFF)"),
+                helpLine("SetBoundary(ObjectType, [id,] Boundary, Mode[, valeur])", "Change une paroi pendant la course. ObjectType : A agent, B comportement, F champ ; Boundary : L, R, U, D ; Mode : N fermée, T torique, D Dirichlet (champs, suivi de la valeur imposée). Sans identifiant, la paroi vaut pour tous les éléments de la famille — et non pour l'élément 0"),
+                helpLine("Set(F, id, ON|OFF)", "Freezes the field id (OFF): it keeps its values and stops producing, diffusing and decaying; ON resumes it where it stopped, for instance %0.", "Set(F, 1, OFF) / Set(F, 1, ON)"),
+                helpLine("Set(E, id, ON|OFF)", "Allume ou éteint un bloc d'exécution : éteint, ses comportements et ses modificateurs ne s'exécutent plus, par exemple %0.", "Set(E, 1, OFF) / Set(E, 1, ON)"),
+                helpLine("Set(G, id, ON|OFF)", "Allume ou éteint une géométrie : éteinte, ses cases reviennent au domaine et ses voisins redeviennent accessibles, par exemple %0.", "Set(G, 0, OFF) / Set(G, 0, ON)"),
+                helpLine("SetBoundary(G, id, champ, Mode[, valeur])", "Change l'état d'un champ pour toutes les boundaries de la géométrie id : Mode N (aucun flux), T (transparent) ou D avec sa valeur, par exemple %0. L'effet vaut au pas suivant et le rewind l'efface.", "SetBoundary(G, 0, 1, D, 0.5)"),
+            ),
+            fullWidth = true, striped = true
+        ),
+        SubTitle("Actions sur les propriétés"),
+        p("Un modificateur peut aussi passer une propriété d'un agent à un autre : la lecture vise un réactif, l'écriture un produit."),
+        Table(
+            body = listOf(
+                helpLine("get(\"poids\", reactive(2))", "Lit le réactif 2"),
+                helpLine("set(\"poids\", product(1), 5)", "Écrit sur le produit 1"),
+                helpLine("copy(\"poids\", reactive(2), product(1))", "Le produit 1 reçoit la valeur du réactif 2"),
+                helpLine("transfer / add / sub", "Mêmes adresses, toujours du réactif vers le produit"),
+                helpLine("Numérotation", "product(1) = produit principal, product(2) = produit de la première ligne de réaction ; created(n) = n-ième agent créé par Add"),
             ),
             fullWidth = true, striped = true
         ),
         SubTitle(page.i18n("State tests")),
-        p(page.i18n("The tests whose name begins with Is (IsActive, IsToricSelectionOn, IsVisible…) test the state of the simulation: they are written in the Condition of the modifier, never here. An actions formula that calls one of them is refused.")),
-        p(page.i18n("The type of IsActive is written B for a behaviour, M for a simulation modifier, E for an execution block and F for a field. Set(M, id, ON) and Set(M, id, OFF) are the old spellings of Set(B, id, M, ON) and Set(B, id, M, OFF): they are still accepted but obsolete.")),
+        p(page.i18n("The tests whose name begins with Is (IsBehaviourActive, IsModifierActive, IsToricSelectionOn, IsVisible…) test the state of the simulation: they are written in the Condition of the modifier, never here. An actions formula that calls one of them is refused.")),
+        p("Une action de case — Add(id, dx, dy), Remove, Move, SetField, AddField, ClearField — et une opération de propriété — set, copy, transfer, add, sub — sont refusées ici : un modificateur n'a pas de case, il n'a que des coordonnées absolues."),
         p(page.i18n("The identifiers are those displayed in the explorer, after the name: name (id). Arguments can be expressions built on the condition functions.")),
         p(page.i18n("fill is written after the other arguments, as the literal true or false: AddRect(1, 10, 0, 0, 9, 9, false) draws the border of the rectangle and EraseCircle(50, 50, 10, false) erases the ring of the disc. Omitting it means true, the solid shape, so a formula written before the flag existed keeps its meaning.")),
         p(page.i18n("AddRect and AddCircle draw their positions among the empty cells of the zone: asking for more agents than there are free cells adds only the free ones.")),
@@ -173,8 +222,25 @@ class ModifierEditController(
             ),
             fullWidth = true, striped = true
         ),
-        p(page.i18n("The grid commands work on the current selection and on the clipboard of the simulation view, not on a cell. They are applied at the end of the step, in the order of the formula: a selection or a clipboard built by a modifier can then be used by hand. Copy, Cut, Paste, PasteAndFlush, Rotate, FlipX and FlipY are ignored when the selection or the clipboard they need is empty. Four commands end an operation and drop the selection rectangle as well: EraseSelection() destroys the agents of the selected zone, then deselects; FlushSelection() empties the memory, so the copied or cut selection is forgotten, and deselects; PasteAndFlush() pastes, then empties the memory and deselects. Unselect() does only that: it drops the rectangle, without touching the grid or the memory.")),
-        p(page.i18n("Paste and PasteAndFlush follow the Toric ? switch of the edit bar: on, the cells that overflow the grid are folded on the opposite side (coordinates wrapped modulo the width and the height), so Paste(-10, 10, true) brings back on the right what comes out on the left; off, the cells outside the grid are lost."))
+        p(page.i18n("The grid commands work on the current selection and on the clipboard of the simulation view, not on a cell. They s'exécutent pendant la phase des modificateurs, dans l'ordre de la formule : une sélection ou un presse-papiers construit par un modificateur sert aussitôt à la commande suivante, et reste ensuite utilisable à la main. Copy, Cut, Paste, PasteAndFlush, Rotate, FlipX and FlipY are ignored when the selection or the clipboard they need is empty. Four commands end an operation and drop the selection rectangle as well: EraseSelection() destroys the agents of the selected zone, then deselects; FlushSelection() empties the memory, so the copied or cut selection is forgotten, and deselects; PasteAndFlush() pastes, then empties the memory and deselects. Unselect() does only that: it drops the rectangle, without touching the grid or the memory.")),
+        p(page.i18n("Paste and PasteAndFlush follow the Toric ? switch of the edit bar: on, the cells that overflow the grid are folded on the opposite side (coordinates wrapped modulo the width and the height), so Paste(-10, 10, true) brings back on the right what comes out on the left; off, the cells outside the grid are lost.")),
+        SubTitle(page.i18n("Sensors")),
+        p("Les capteurs d'une mesure se dessinent aussi depuis un modificateur : Within(S, { ... }) passe ses commandes dans le monde des capteurs, où le premier argument d'un verbe est l'identifiant de la mesure (voir la section Mesures). Within(A, { ... }) explicite le monde des agents, qui est le défaut. Un seul presse-papiers : ce qui est copié dans un monde se colle dans l'autre."),
+        Table(
+            body = listOf(
+                helpLine("Within(S, { ... })", "Exécute les commandes dans le monde des capteurs : l'identifiant est celui d'une mesure, par exemple %0.", "Within(S, { AddRect(0, 20, 0, 0, 49, 49) })"),
+                helpLine("AddRect(id, N, x1, y1, x2, y2[, fill])", "Tire au hasard N capteurs élémentaires dans le rectangle de la mesure id ; fill faux : le bord seul, par exemple %0.", "Within(S, { AddRect(0, 10, 0, 0, 9, 9) })"),
+                helpLine("AddCircle(id, N, x, y, r[, fill])", "Idem dans le disque centré sur (x, y), par exemple %0.", "Within(S, { AddCircle(0, 10, 50, 50, 8) })"),
+                helpLine("DrawLine(id, x1, y1, x2, y2)", "Trace une ligne de capteurs de la mesure id, par exemple %0.", "Within(S, { DrawLine(0, 0, 0, 99, 99) })"),
+                helpLine("EraseRect / EraseCircle([id,] ...[, fill])", "Gomme une zone du masque ; sans id : toutes les mesures, par exemple %0.", "Within(S, { EraseRect(0, 0, 0, 9, 9) })"),
+                helpLine("Erase(id)", "Vide le masque de la mesure id, par exemple %0.", "Within(S, { Erase(0) })"),
+                helpLine("Paste(id, x, y, overwrite)\nPasteAndFlush(id, x, y, overwrite)", "Colle les cases du presse-papiers dans le masque de la mesure id, par exemple %0.", "Within(S, { Paste(0, 10, 10, true) })"),
+                helpLine("AsAgent(type, Paste(x, y, overwrite))", "Colle le presse-papiers en agents du type donné — par exemple des capteurs copiés — par exemple %0.", "Within(S, { Select(0, 0, 20, 20); Copy() }); AsAgent(1, Paste(10, 10, true))"),
+                helpLine("Set(S, id, ON|OFF)", "Allume ou éteint une mesure : éteinte, elle n'échantillonne plus mais son masque reste éditable, par exemple %0.", "Set(S, 0, OFF) / Set(S, 0, ON)"),
+            ),
+            fullWidth = true, striped = true
+        ),
+        p("Un masque édité par un modificateur est visible de l'échantillon du même pas. La liste Masque de la barre d'affichage de la simulation superpose le masque courant d'une mesure : c'est le seul moyen de voir ce que le modificateur a dessiné.")
     )
 
     /** Problems of the two formulas, refreshed as they are typed. */
@@ -194,7 +260,7 @@ class ModifierEditController(
         ),
         HorizontalField(Label(page.i18n("Description")), descriptionController.container),
         HorizontalField(Label(page.i18n("Probability")), probabilityController.container),
-        HorizontalField(Label(page.i18n("Active ?")), BField(enabledSwitch)),
+        HorizontalField(Label(page.i18n("Active")), BField(enabledSwitch)),
         HorizontalField(
             Label(page.i18n("Condition")),
             BField(Control(helpButton("Condition of a modifier", listOf(conditionHelp)))),

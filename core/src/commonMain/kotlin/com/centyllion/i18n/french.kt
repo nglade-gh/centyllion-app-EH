@@ -670,18 +670,26 @@ object French: Locale {
         "Spray agents at random" -> "Vaporiser des agents au hasard"
         "Erase agents" -> "Effacer les agents"
 
+        "Move agents" -> "Déplacer les agents"
+        "Draw with the pen" -> "Dessiner au crayon"
+        "Draw a rectangle" -> "Dessiner un rectangle"
+        "Draw a circle" -> "Dessiner un cercle"
+        "Draw a line" -> "Dessiner une ligne"
+        "Spray agents at random" -> "Vaporiser des agents au hasard"
+        "Erase agents" -> "Effacer les agents"
+
         // Mesures et capteurs — vocabulaire de MESURES.md : « mesure » = element, « capteur » = cible
-        "Measures" -> "Mesures"
-        "Measure" -> "Mesure"
-        "Measure property" -> "Propriété de mesure"
-        "Measure properties" -> "Propriétés de mesure"
-        "No measure: create one in the Measures section of the model" ->
+        "Sensors" -> "Mesures"
+        "Sensor" -> "Mesure"
+        "Sensor property" -> "Propriété de mesure"
+        "Sensor properties" -> "Propriétés de mesure"
+        "Add a sensor property" -> "Ajouter une propriété de mesure"
+        "No sensor: create one in the Sensors section of the model" ->
             "Aucune mesure : créez-en une dans la section Mesures du modèle"
         "No field in the model: create one in the Fields section" ->
             "Aucun champ dans le modèle : créez-en un dans la section Champs"
         "Export the values of the displayed curves (CSV)" ->
             "Exporter les valeurs des courbes affichées (CSV)"
-        "Add a measure property" -> "Ajouter une propriété de mesure"
         "Sensor" -> "Capteur"
         "Cadence" -> "Cadence"
         "Rectangle" -> "Rectangle"
@@ -721,18 +729,38 @@ object French: Locale {
         "Preview on the %0 × %1 grid" -> "Aperçu sur la grille %0 × %1"
 
         // diagnostics des mesures
-        "A measure has no name" -> "Une mesure n'a pas de nom"
-        "The measure name '%0' is used twice: measure(id, \"name\") would be ambiguous" ->
+        "A sensor has no name" -> "Une mesure n'a pas de nom"
+        "The sensor name '%0' is used twice: measure(id, \"name\") would be ambiguous" ->
             "Le nom de mesure '%0' est utilisé deux fois : measure(id, \"nom\") serait ambigu"
-        "The measure '%0' observes nothing: add a shape" ->
+        "The sensor '%0' observes nothing: add a shape" ->
             "La mesure '%0' n'observe aucune case : ajoutez une forme"
         "The stencil placed at (%0, %1) cannot be read" ->
             "Le stencil posé en (%0, %1) est illisible"
+        "A geometry has no name" -> "Une géométrie n'a pas de nom"
+        "Geometry" -> "Géométrie"
+        "Geometries" -> "Géométries"
+        "Boundaries" -> "Frontières"
+        "Boundary" -> "Frontière"
+        "A number is expected" -> "Un nombre est attendu"
+        "%0 boundary" -> "%0 frontière"
+        "%0 boundaries" -> "%0 frontières"
+        "%0 target" -> "%0 cible"
+        "%0 targets" -> "%0 cibles"
+        "The geometry '%0' has no boundary" -> "La géométrie '%0' n'a pas de boundary"
+        "The boundary '%0' observes no cell" -> "La boundary '%0' n'observe aucune case"
+        "The geometry cites the agent type %0, which does not exist" -> "La géométrie cite le type d'agent %0, qui n'existe pas"
+        "The geometry cites the field %0, which does not exist" -> "La géométrie cite le champ %0, qui n'existe pas"
+        "A Dirichlet boundary on a field needs a value" -> "Une boundary de Dirichlet sur un champ a besoin d'une valeur"
+        "A value only makes sense for a Dirichlet boundary" -> "Une valeur n'a de sens que pour une boundary de Dirichlet"
+        "The boundaries '%0' and '%1' overlap on %2 cells: the last one wins" ->
+            "Les boundaries '%0' et '%1' se recouvrent sur %2 cases : la dernière l'emporte"
+        "Initial agents on the boundary of the geometry '%0': %1 (removed at start)" ->
+            "Agents initiaux sur la frontière de la géométrie '%0' : %1 (retirés au démarrage)"
         "A circle of radius %0 at (%1, %2) observes no cell: the radius must be at least 1" ->
             "Un cercle de rayon %0 en (%1, %2) n'observe aucune case : le rayon vaut au moins 1"
         "The cadence must be at least one step, not %0" -> "La cadence vaut au moins un pas, pas %0"
-        "A measure property has no name" -> "Une propriété de mesure n'a pas de nom"
-        "The measure declares the property '%0' twice" -> "La mesure déclare deux fois la propriété '%0'"
+        "A sensor property has no name" -> "Une propriété de mesure n'a pas de nom"
+        "The sensor declares the property '%0' twice" -> "La mesure déclare deux fois la propriété '%0'"
         "The property '%0' needs an agent type" -> "La propriété '%0' a besoin d'un type d'agent"
         "The property '%0' cites the agent type %1, which does not exist" ->
             "La propriété '%0' cite le type d'agent %1, qui n'existe pas"

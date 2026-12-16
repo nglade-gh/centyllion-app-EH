@@ -40,6 +40,7 @@ private fun GrainModel.holds(element: ModelElement): Boolean = when (element) {
     is Field -> fields.any { it.uuid == element.uuid }
     is ExecutionBlock -> executionBlocks.any { it.uuid == element.uuid }
     is Measure -> measures.any { it.uuid == element.uuid }
+    is Geometry -> geometries.any { it.uuid == element.uuid }
     else -> false
 }
 
@@ -64,6 +65,8 @@ class ModelController(
                 grainsController.data = data.model.grains.filtered(searchController.data)
                 measuresController.context = data.model
                 measuresController.data = data.model.measures.filtered(searchController.data)
+                geometriesController.context = data.model
+                geometriesController.data = data.model.geometries.filtered(searchController.data)
                 simulationController.context = data.model
 
                 updateTextEncodingVisibility()
@@ -76,7 +79,7 @@ class ModelController(
                 refreshFieldPanels()
 
                 // handles problems display
-                refreshProblems(new.model)
+                refreshProblems(new.model, new.simulation)
 
                 // the selection can belong to a previous model (New Model, load,
                 // import): drop it so the edition panel does not keep showing it
@@ -100,8 +103,11 @@ class ModelController(
     private var showWarnings = true
 
     /** Fills the problems table, warnings included only when asked. */
-    private fun refreshProblems(model: GrainModel) {
-        val problems = model.diagnose(page.appContext.locale).filter { showWarnings || !it.warning }
+    private fun refreshProblems(model: GrainModel, simulation: Simulation) {
+        // la taille et la grille initiale : le diagnostic y voit les cases-frontières (GEOMETRY.md §7)
+        val problems = model
+            .diagnose(page.appContext.locale, simulation.width, simulation.height, simulation.agents)
+            .filter { showWarnings || !it.warning }
         // problems box is visible is there are problems and was already open
         problemsMessage.hidden = problems.isEmpty()
         problemsTable.body = problems.map { it.toBulma() }
@@ -201,9 +207,9 @@ class ModelController(
         blocksController.hidden = !expert
         behavioursHeader.hidden = expert
         behavioursController.hidden = expert
-        // les mesures ne sont pas un concept validé : elles n'apparaissent qu'en mode expert
-        measuresHeader.hidden = !expert
-        measuresController.hidden = !expert
+        // les mesures sont accessibles en mode normal (NF d25cf560) ; les modificateurs, non
+        measuresHeader.hidden = false
+        measuresController.hidden = false
     }
 
     private fun blockLabel(block: ExecutionBlock): String =
@@ -389,6 +395,24 @@ class ModelController(
                         onDuplicateModifier = { data.model.duplicateModifier(it) }
                     )
 
+                    is Geometry -> GeometryEditController(
+
+                        newSelection, data.model, page,
+
+                        gridSize = { data.simulation.width to data.simulation.height }
+
+                    ) { _, new, _ ->
+
+                        val current = data.model.geometries.firstOrNull { it.uuid == new.uuid }
+
+                        val merged = if (current != null) new.copy(id = current.id) else new
+
+                        data = data.copy(model = data.model.updateGeometry(current ?: new, merged))
+
+                    }
+
+
+
                     is Measure -> MeasureEditController(
                         newSelection, data.model, page,
                         // the preview shows the real grid: its size follows the simulation settings
@@ -425,6 +449,7 @@ class ModelController(
             grainsController.updateSelection(newSelection)
             blocksController.updateSelection(newSelection)
             measuresController.updateSelection(newSelection)
+            geometriesController.updateSelection(newSelection)
             // the behaviours and the modifiers are rows inside a block now
             ExecutionBlockRows.markSelection(newSelection)
 
@@ -734,7 +759,7 @@ class ModelController(
     val fieldsHeader = sectionHeader(fieldIcon, "Fields", fieldsController, addFieldButton)
 
     val addMeasureButton = iconButton(Icon("plus"), ElementColor.Primary, true, size = Size.Small) {
-        val measure = data.model.newMeasure(page.i18n("Measure"))
+        val measure = data.model.newMeasure(page.i18n("Sensor"))
         this.data = data.addMeasure(measure)
         selected = measure
         editionTabPages.selectedPage = editionItem
@@ -761,7 +786,33 @@ class ModelController(
             }
         }
 
-    val measuresHeader = sectionHeader("crosshairs", "Measures", measuresController, addMeasureButton)
+    val measuresHeader = sectionHeader("crosshairs", "Sensors", measuresController, addMeasureButton)
+
+    val addGeometryButton = iconButton(Icon("plus"), ElementColor.Primary, true, size = Size.Small) {
+        val geometry = data.model.newGeometry(page.i18n("Geometry"))
+        this.data = data.addGeometry(geometry)
+        selected = geometry
+        editionTabPages.selectedPage = editionItem
+    }
+
+    /** Géométries : visibles en mode normal comme en mode expert (GEOMETRY.md §6). */
+    val geometriesController:
+        MultipleController<Geometry, GrainModel, Columns, Column, Controller<Geometry, GrainModel, Column>> =
+        columnsController(
+            initialList = data.model.geometries,
+            initialContext = data.model,
+            onClick = { geometry, _ -> selected = geometry }
+        ) { geometry, previous ->
+            previous ?: GeometryDisplayController(page, geometry, data.model).wrap { controller ->
+                controller.onDelete = {
+                    data = data.dropGeometry(controller.data)
+                    selected = null
+                }
+                Column(controller.container, size = ColumnSize.Full)
+            }
+        }
+
+    val geometriesHeader = sectionHeader("vector-square", "Geometries", geometriesController, addGeometryButton)
 
     init {
         refreshExplorerSections(expertMode)
@@ -779,6 +830,8 @@ class ModelController(
         measuresController,
         blocksHeader,
         blocksController,
+        geometriesHeader,
+        geometriesController,
         problemsMessage,
         size = ColumnSize.S3
     ).apply {
@@ -880,7 +933,7 @@ class ModelController(
         initialWarnings = showWarnings,
         onWarnings = { enabled ->
             showWarnings = enabled
-            refreshProblems(data.model)
+            refreshProblems(data.model, data.simulation)
         },
         initialSlidingWindow = plotWindowMode,
         initialWindowSize = plotWindowSize,
@@ -935,7 +988,7 @@ class ModelController(
         AGENTS("Agents", "users"),
         FIELDS("Fields", "seedling"),
         PROPERTIES("Properties", "chart-area"),
-        MEASURES("Measures", "crosshairs"),
+        MEASURES("Sensors", "crosshairs"),
     }
 
     /** Courbe affichée. La sélection passe par [selectChart], jamais par affectation directe. */
@@ -1368,12 +1421,12 @@ class ModelController(
      * explication plutôt qu'un cadre vide qui ressemblerait à une panne.
      */
     val measureChart: PlotterController = PlotterController(
-        page.i18n("Measures"), page.i18n("Step"),
+        page.i18n("Sensors"), page.i18n("Step"),
         createMeasurePlots(), size(window.innerWidth/4.0, window.innerHeight/3.0)
     )
 
     private val noMeasureMessage = SubTitle(
-        page.i18n("No measure: create one in the Measures section of the model")
+        page.i18n("No sensor: create one in the Sensors section of the model")
     ).apply {
         root.classList.add("has-text-centered", "has-text-grey")
         hidden = data.model.measures.isNotEmpty()
@@ -1418,7 +1471,7 @@ class ModelController(
     val grainChartItem = TabPage(TabItem(page.i18n("Agents"), "users"), grainChart.container)
     val fieldChartItem = TabPage(TabItem(page.i18n("Fields"), "seedling"), Div(fieldChart.container, noFieldMessage))
     val propertyChartItem = TabPage(TabItem(page.i18n("Properties"), "chart-area"), propertyChart.container)
-    val measureChartItem = TabPage(TabItem(page.i18n("Measures"), "crosshairs"), Div(measureChart.container, noMeasureMessage))
+    val measureChartItem = TabPage(TabItem(page.i18n("Sensors"), "crosshairs"), Div(measureChart.container, noMeasureMessage))
     val chartsTabs = TabPages(
         grainChartItem, fieldChartItem, propertyChartItem, measureChartItem,
         tabs = chartsTabBar

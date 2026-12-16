@@ -628,9 +628,9 @@ Une **mesure** est un élément de modèle qui **observe** sans agir : elle lit 
 de ses formes) et calcule des **propriétés de mesure** que les formules peuvent lire. Vocabulaire
 fixe : *mesure* = l'élément, *capteur* = la cible. Conception et décisions dans `MESURES.md`.
 
-- **Explorateur** : section **Mesures** (visible en **mode expert** seulement, le concept n'étant pas
-  encore validé), bouton `+`, ligne sélectionnable avec un résumé `2 formes · 2 propriétés · tous les
-  5 pas`, suppression par croix.
+- **Explorateur** : section **Mesures**, visible en **mode normal** comme en mode expert (les
+  modificateurs restent en mode expert), bouton `+`, ligne sélectionnable avec un résumé
+  `2 formes · 2 propriétés · tous les 5 pas`, suppression par croix.
 - **Éditeur** : nom, identifiant, cadence, description ; section **Capteur** avec ajout de
   **rectangle** et de **cercle**, coordonnées saisies et validées à la frappe, suppression par forme,
   et un **aperçu** dessiné sur la grille réelle (les formes sont tracées géométriquement) ; section
@@ -694,8 +694,12 @@ CentyllionExtend/
   plus mais garde son masque éditable — une simulation peut servir de stencil.
 - **Superposition** : liste **Masque** dans la barre d'affichage (à côté de *Propriété*), elle teinte
   le masque courant d'une mesure sur la grille (le masque d'exécution, pas le design).
-- Pas encore là : les commandes qui dessinent depuis un modificateur (`Within(S, { … })`,
-  `AsAgent(…)`), les populations de capteurs et le suivi positionnel.
+- **Modificateurs** : `Within(S, { … })` / `Within(A, { … })` pour passer dans le monde des
+  capteurs (l'identifiant y est celui de la mesure), verbes de dessin homonymes (`AddRect(id, N, …)`
+  tire N capteurs au hasard, `DrawLine`, `EraseRect/Circle/Erase`), `Paste(id, x, y, overwrite)`,
+  `AsAgent(type, Paste(…))`, un seul presse-papiers partagé ; les commandes s'exécutent dans le
+  noyau pendant la phase des modificateurs.
+- Pas encore là : les populations de capteurs et le suivi positionnel.
 
 ### Modules
 
@@ -943,3 +947,12 @@ Le script `Centyllion/sync_from_chouette.sh` passe l'option **explicitement** su
 `git fetch`, donc il fonctionne même sur une machine où le réglage local n'a pas été
 posé. Un `git fetch` tapé à la main en bénéficie en revanche seulement si la clé est
 configurée.
+
+### 4.12 Géométries (frontières intérieures)
+
+Un élément de modèle **Géométrie** (section « Géométries », visible en mode normal) contient des
+**boundaries** éditables : un masque de cases (`MeasureShape` réutilisé, Add/Sub, ordre) + une table
+de cibles (agent ouvert/fermé, champ N/T/D + valeur) ; par défaut imperméable des deux côtés. Les
+cases-frontières sont hors du domaine (pas d'agent, flux de champ coupé ou valeur imposée).
+`Set(G, id, ON|OFF)`, `IsActive(G, id)`, `SetBoundary(G, id, champ, Mode[, valeur])` dans les
+modificateurs ; superposition par la liste « Géométrie » ; clé `geometries`. Voir `GEOMETRY.md`.
