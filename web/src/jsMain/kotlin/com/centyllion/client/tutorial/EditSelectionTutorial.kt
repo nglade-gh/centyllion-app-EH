@@ -9,10 +9,9 @@ import kotlinx.html.*
  * erase — with the two switches that decide what a paste does at the borders of the grid and
  * over the agents already there.
  *
- * Like the tour of the first connection it is a guided tutorial: the visitor reads the gesture
- * of each step, does it on the grid, then goes on with Next. A step that would wait for the
- * action (a selection, a cut, a paste) would block the reader as soon as the gesture fails, and
- * the last steps only explain the two switches, which no action can validate.
+ * Every step waits for a real gesture on the grid or the edit bar: the layer only advances once
+ * the selection, the clipboard, the anchor or the switch really changed. The tutorial starts
+ * from a small model of its own so that the gestures can be made at once.
  */
 class EditSelectionTutorial(
     override val page: ShowPage
@@ -20,14 +19,34 @@ class EditSelectionTutorial(
 
     override val name = i18n("Cut, rotate, paste")
 
-    /** Not used: a guided tutorial starts on its first step. */
-    override val introduction: List<BulmaElement> = emptyList()
+    override val introduction: List<BulmaElement> = listOf(
+        p(i18n("This tutorial walks through the edition of the grid: select a rectangle, copy or cut it, anchor the extraction, turn and mirror it, paste it, then erase a selection.")),
+        p(i18n("Each step waits for the gesture it describes. A small model with one kind of agent is created for you; the model you have open is replaced — the Undo button brings it back."))
+    )
 
-    override val guided = true
+    private val view get() = page.simulationController.simulationViewController
+
+    private var baseCopy = 0
+    private var baseCut = 0
+    private var baseRotate = 0
+    private var baseFlip = 0
+    private var basePaste = 0
+    private var baseErase = 0
 
     /** The gestures happen on the grid and on the edit bar, both in the Simulation tab. */
     override fun prepare() {
         page.modelController.editionTabPages.selectedPage = page.modelController.simulationItem
+        view.selectedGrain = page.model.model.grains.firstOrNull()
+        view.flushClipboard()
+        view.clearSelection()
+        view.toricPaste = false
+        view.overwriteOnPaste = false
+        baseCopy = view.copyCount
+        baseCut = view.cutCount
+        baseRotate = view.rotateCount
+        baseFlip = view.flipCount
+        basePaste = view.pasteCount
+        baseErase = view.eraseCount
     }
 
     // ------------------------------------------------------------------ targets
@@ -81,7 +100,7 @@ class EditSelectionTutorial(
             content = emptyList(),
             liveContent = { selectionContent() },
             selector = grid,
-            validated = { false }
+            validated = { view.hasSelection }
         ),
         TutorialStep(
             title = i18n("Copy (Ctrl+C) or cut (Ctrl+X)"),
@@ -98,10 +117,11 @@ class EditSelectionTutorial(
                         "The two buttons of the edit bar do the same as the shortcuts. Nothing is " +
                             "written in the grid by Copy, and a cut can be undone with Undo."
                     )
-                )
+                ),
+                p(i18n("Click Copy or Cut (or press Ctrl+C / Ctrl+X) to fill the clipboard."))
             ),
             selector = editBar,
-            validated = { false }
+            validated = { view.copyCount > baseCopy || view.cutCount > baseCut }
         ),
         TutorialStep(
             title = i18n("Anchor the floating selection"),
@@ -119,10 +139,11 @@ class EditSelectionTutorial(
                             "it no longer follows the pointer, and the cell under it is the origin " +
                             "of the next paste."
                     )
-                )
+                ),
+                p(i18n("Left-click a cell of the grid to anchor the extraction there."))
             ),
             selector = grid,
-            validated = { false }
+            validated = { view.isAnchored }
         ),
         TutorialStep(
             title = i18n("Release it (right click)"),
@@ -139,10 +160,11 @@ class EditSelectionTutorial(
                         "A right click inside the selection, when nothing is anchored, drops the " +
                             "selection itself; Ctrl+Shift+S and the Deselect button do the same."
                     )
-                )
+                ),
+                p(i18n("Right-click the grid to release the anchor."))
             ),
             selector = grid,
-            validated = { false }
+            validated = { !view.isAnchored && view.previewFloating }
         ),
         TutorialStep(
             title = i18n("Turn it (Ctrl+R)"),
@@ -159,10 +181,11 @@ class EditSelectionTutorial(
                         "Only the clipboard turns, never the grid: four turns bring the extraction " +
                             "back to its first position, and nothing has been written yet."
                     )
-                )
+                ),
+                p(i18n("Press Ctrl+R or click the Turn button."))
             ),
             selector = editBar,
-            validated = { false }
+            validated = { view.rotateCount > baseRotate }
         ),
         TutorialStep(
             title = i18n("Mirror it (Ctrl+F, Ctrl+Shift+F)"),
@@ -173,10 +196,11 @@ class EditSelectionTutorial(
                             "the two arrow buttons of the edit bar do the same. The two mirrors can " +
                             "be combined with a turn."
                     )
-                )
+                ),
+                p(i18n("Press Ctrl+F / Ctrl+Shift+F or click one of the two Mirror buttons."))
             ),
             selector = editBar,
-            validated = { false }
+            validated = { view.flipCount > baseFlip }
         ),
         TutorialStep(
             title = i18n("Paste (Ctrl+V or the button)"),
@@ -195,10 +219,11 @@ class EditSelectionTutorial(
                             "the switch below. A second Ctrl+V pastes the same extraction again, " +
                             "without the floating preview."
                     )
-                )
+                ),
+                p(i18n("Press Ctrl+V or click Paste to write the extraction on the grid."))
             ),
             selector = editBar,
-            validated = { false }
+            validated = { view.pasteCount > basePaste }
         ),
         TutorialStep(
             title = i18n("Toric ? — the borders of the grid"),
@@ -221,10 +246,11 @@ class EditSelectionTutorial(
                         "The switch also drives the Paste(x, y, overwrite) and PasteAndFlush(x, y, " +
                             "overwrite) meta-actions, and the drawing tools that overflow the grid."
                     )
-                )
+                ),
+                p(i18n("Click the Toric ? switch of the edit bar to turn it on."))
             ),
             selector = editBar,
-            validated = { false }
+            validated = { view.toricPaste }
         ),
         TutorialStep(
             title = i18n("Overwrite ? — the agents already there"),
@@ -242,10 +268,11 @@ class EditSelectionTutorial(
                             "visible agents only. The frame of the preview turns warm when the " +
                             "switch is on."
                     )
-                )
+                ),
+                p(i18n("Click the Overwrite ? switch of the edit bar to turn it on."))
             ),
             selector = editBar,
-            validated = { false }
+            validated = { view.overwriteOnPaste }
         ),
         TutorialStep(
             title = i18n("Erase the selection (Ctrl+Delete)"),
@@ -256,10 +283,11 @@ class EditSelectionTutorial(
                             "selection and drops the selection. The clipboard is not touched: what " +
                             "was copied or cut can still be pasted."
                     )
-                )
+                ),
+                p(i18n("Select a rectangle again if needed, then click Erase or press Ctrl+Delete."))
             ),
             selector = editBar,
-            validated = { false }
+            validated = { view.eraseCount > baseErase }
         )
     )
 

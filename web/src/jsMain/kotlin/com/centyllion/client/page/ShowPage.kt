@@ -15,6 +15,7 @@ import com.centyllion.client.tutorial.BacteriasTutorial
 import com.centyllion.client.tutorial.DisplayTutorial
 import com.centyllion.client.tutorial.EditSelectionTutorial
 import com.centyllion.client.tutorial.GettingStartedTour
+import com.centyllion.client.tutorial.MeasuresGeometriesTutorial
 import com.centyllion.client.tutorial.MetaActionsTutorial
 import com.centyllion.client.tutorial.FieldFormulaTutorial
 import com.centyllion.client.tutorial.FieldTutorial
@@ -380,6 +381,7 @@ class ShowPage(override val appContext: AppContext) : BulmaPage {
             expert to ActionsTutorial(this),
             expert to FieldFormulaTutorial(this),
             expert to MetaActionsTutorial(this),
+            expert to MeasuresGeometriesTutorial(this),
             beginner to DisplayTutorial(this)
         )
 
