@@ -117,7 +117,8 @@ class ShowPage(override val appContext: AppContext) : BulmaPage {
             modelName.data = new.model.name
             modelDescription.data = new.model.description
 
-            if (model.expert) mode = ExpertiseMode.Expert
+            if (model.expert && mode != ExpertiseMode.Expert) mode = ExpertiseMode.Expert
+            modeSelect.disabled = model.expert
 
             refreshButtons()
             saveToStorage(new)
@@ -419,12 +420,27 @@ class ShowPage(override val appContext: AppContext) : BulmaPage {
         }
     }
 
+    /**
+     * Minimum expertise level required by the content of a model: an expert model (raw formula or
+     * actions), a modifier, or explicit execution blocks need Expert; fields and geometries need
+     * Advanced; anything else opens in Beginner.
+     */
+    private fun requiredMode(model: ModelAndSimulation): ExpertiseMode = when {
+        model.expert || model.model.modifiers.isNotEmpty() ||
+            (model.model.executionBlocks.isNotEmpty() && !model.model.hasImplicitBlock) -> ExpertiseMode.Expert
+        model.model.fields.isNotEmpty() || model.model.geometries.isNotEmpty() -> ExpertiseMode.Advanced
+        else -> ExpertiseMode.Beginner
+    }
+
     fun setModel(model: ModelAndSimulation) {
         // reset() keeps this very instance as the "unchanged" original: it must be the migrated
         // one, otherwise the page would look modified as soon as a file is opened
         val migrated = model.migrated()
         undoRedo.reset(migrated)
         this.model = migrated
+        // opening a model sets the level its content needs (Beginner, Advanced or Expert)
+        mode = requiredMode(this.model)
+        modeSelect.disabled = this.model.expert
         refreshButtons()
     }
 
@@ -570,8 +586,18 @@ class ShowPage(override val appContext: AppContext) : BulmaPage {
                 )
         } else {
             val storage = loadFromStorage()
-            if (storage != null) model = storage
+            if (storage != null) {
+                model = storage
+                // an existing model opens at the level its content needs
+                mode = requiredMode(this.model)
+                modeSelect.disabled = this.model.expert
+            }
         }
+
+        // Bulma's Select applies its initial index in a timed task scheduled at construction:
+        // a mode chosen during construction (stored model, ?mode=) must be put back on the
+        // list after that task, otherwise the list shows Beginner while the page is Advanced.
+        window.setTimeout({ modeSelect.selectedIndex = mode.ordinal }, 0)
 
         appContext.api.fetchVersion().then {
             versionSha = it.sha
