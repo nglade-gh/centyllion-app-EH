@@ -831,6 +831,17 @@ class Simulator(
         return count
     }
 
+    /** Demandes d'écriture d'export (identifiants) émises par la méta-action `WriteExport(id)`. */
+    private val exportWriteRequests = mutableListOf<Int>()
+
+    /** Retourne les identifiants d'exports à écrire, puis vide la file. */
+    fun consumeExportWriteRequests(): List<Int> {
+        if (exportWriteRequests.isEmpty()) return emptyList()
+        val requests = exportWriteRequests.toList()
+        exportWriteRequests.clear()
+        return requests
+    }
+
     /** Extra steps asked by RunOneStep() / RunNStep(N); 0 when none (the loop then pauses). */
     var stepsRequested: Int = 0
         private set
@@ -963,6 +974,22 @@ class Simulator(
     private fun measureSnapshot(): BooleanArray =
         initialMeasureEnabled ?: runtimeMeasureEnabled.copyOf().also { initialMeasureEnabled = it }
 
+    /** État d'activation des exports à l'exécution, changé par `Set(X, id, ON|OFF)`. */
+    private val runtimeExportEnabled: BooleanArray by lazy {
+        BooleanArray(model.exports.size) { model.exports[it].enabled }
+    }
+
+    private var initialExportEnabled: BooleanArray? = null
+
+    private fun exportSnapshot(): BooleanArray =
+        initialExportEnabled ?: runtimeExportEnabled.copyOf().also { initialExportEnabled = it }
+
+    /** Vrai quand l'export [id] échantillonne ses lignes (un id inconnu compte comme actif). */
+    fun isExportActive(id: Int): Boolean {
+        val index = model.exports.indexOfFirst { it.id == id }
+        return index < 0 || index >= runtimeExportEnabled.size || runtimeExportEnabled[index]
+    }
+
     /** Vrai quand la mesure [id] est échantillonnée (un id inconnu compte comme active). */
     fun isMeasureActive(id: Int): Boolean {
         val index = model.measures.indexOfFirst { it.id == id }
@@ -1037,6 +1064,13 @@ class Simulator(
                 if (index >= 0 && index < runtimeGeometryEnabled.size && runtimeGeometryEnabled[index] != active) {
                     runtimeGeometryEnabled[index] = active
                     rebuildGeometry()
+                    activationChanged = true
+                }
+            }
+            ActivationTarget.Export -> {
+                val index = model.exports.indexOfFirst { it.id == id }
+                if (index >= 0 && index < runtimeExportEnabled.size && runtimeExportEnabled[index] != active) {
+                    runtimeExportEnabled[index] = active
                     activationChanged = true
                 }
             }
@@ -1338,6 +1372,7 @@ class Simulator(
         measureSnapshot()
         blockSnapshot()
         geometrySnapshot()
+        exportSnapshot()
         // The step is counted before anything is computed: the state this call leaves behind is
         // the state of step [step]. A formula reading `step` — a behaviour condition, a field
         // formula, a block predicate, a modifier — therefore describes the step being computed,
@@ -1380,6 +1415,9 @@ class Simulator(
             inStep = false
             // mesures échantillonnées en fin de pas, sur l'état consolidé (MESURES.md §8)
             sampleMeasures()
+            // les exports sont échantillonnés après les mesures : une colonne `measure(...)` lit
+            // donc l'échantillon consolidé du pas courant
+            sampleExports()
         }
     }
 
@@ -1434,6 +1472,52 @@ class Simulator(
     /** Valeur du dernier échantillon d'une propriété de mesure, null s'il n'y en a pas. */
     fun measureSample(id: Int, property: String): Double? =
         measureSamples[id.toString() + "/" + property]
+
+    // ------------------------------------------------------------------ exports de données
+
+    private val exportHistories = mutableMapOf<Uuid, MutableList<ExportHistoryEntry>>()
+    private val exportExpressionCache = mutableMapOf<String, Expression>()
+
+    /** Historique collecté pour [export] depuis le début de la course (le rewind le vide). */
+    fun exportHistory(export: Export): List<ExportHistoryEntry> =
+        exportHistories[export.uuid] ?: emptyList()
+
+    /**
+     * Échantillonne les exports actifs en fin de pas. Le prédicat global (vide = vrai) décide
+     * d'ajouter une ligne ; chaque colonne est évaluée dans le contexte global (coordonnées
+     * absolues, tests d'état et fonctions `population`/`totalAgents` autorisées, `rand()` sur le
+     * flux global).
+     */
+    private fun sampleExports() {
+        if (model.exports.isEmpty()) return
+        val evaluator = mainContext.evaluator
+        evaluator.absoluteCoordinates = true
+        evaluator.stateTestsAllowed = true
+        evaluator.exportContextAllowed = true
+        evaluator.step = step.v
+        // hors grille : rand() tire sur le flux global, pas sur celui d'une case (0, 0)
+        evaluator.x = (-1).v
+        evaluator.y = (-1).v
+        evaluator.z = 0.v
+        try {
+            model.exports.forEachIndexed { index, export ->
+                val active = index >= runtimeExportEnabled.size || runtimeExportEnabled[index]
+                if (!active) return@forEachIndexed
+                if (!evaluateExportPredicate(export, this, evaluator, exportExpressionCache)) return@forEachIndexed
+                val values = export.columns.map { column ->
+                    evaluateExportColumn(column, this, evaluator, exportExpressionCache)
+                }
+                exportHistories.getOrPut(export.uuid) { mutableListOf() }
+                    .add(ExportHistoryEntry(step, values))
+            }
+        } catch (e: Throwable) {
+            journal.add(step, JournalLevel.WARNING, "Data export sampling failed: " + (e.message ?: e.toString()))
+        } finally {
+            evaluator.absoluteCoordinates = false
+            evaluator.stateTestsAllowed = false
+            evaluator.exportContextAllowed = false
+        }
+    }
 
     private fun oneStepInternal(blocks: List<ExecutionBlock>): Pair<Collection<ApplicableBehavior>, Collection<Int>> {
         // a meta-action runs once per behaviour and per step, not once per cell
@@ -2072,6 +2156,10 @@ class Simulator(
         modifierSnapshot().copyInto(runtimeModifierEnabled)
         measureSnapshot().copyInto(runtimeMeasureEnabled)
         geometrySnapshot().copyInto(runtimeGeometryEnabled)
+        exportSnapshot().copyInto(runtimeExportEnabled)
+        // un rewind repart aussi d'un historique d'export vide
+        exportHistories.clear()
+        exportExpressionCache.clear()
         // the masks come back to the design: what the modifiers drew is rewound with the step
         seedSensorMasks()
         blockSnapshot().copyInto(runtimeBlockEnabled)
@@ -2086,6 +2174,7 @@ class Simulator(
         modifierPauseCount = 0
         // ... and the captures that were not taken yet (the image they asked for is gone)
         captureRequestCount = 0
+        exportWriteRequests.clear()
         // commands queued by a step that is now rewound are meaningless
         gridCommands.clear()
         initialAgents.copyInto(agents)
@@ -2234,6 +2323,7 @@ class Simulator(
             Action.Rewind -> metaActionCall("Rewind")
             Action.Restart -> metaActionCall("Restart")
             Action.Capture -> metaActionCall("Capture")
+            is Action.WriteExport -> metaActionCall("WriteExport", listOf(int(action.export)))
             is Action.SetBoundary -> metaActionCall(
                 "SetBoundary",
                 listOf(action.kind.code, action.side.code, action.mode.code)
@@ -2330,6 +2420,11 @@ class Simulator(
                     // the view owns the canvas: it reads the counter after the step and writes
                     // the picture (the core only counts the request)
                     Action.Capture -> captureRequestCount += 1
+                    is Action.WriteExport -> {
+                        val id = action.export.evalInt(evaluator)
+                        if (model.exports.none { it.id == id }) continue
+                        exportWriteRequests.add(id)
+                    }
 
                     is Action.AddMany -> {
                         val id = action.grain.evalInt(evaluator)
@@ -2891,7 +2986,7 @@ class Simulator(
                         action.targetId.evalInt(evaluator), ActivationTarget.Behaviour, action.on
                     )
 
-                    is Action.DrawLine, is Action.Grid, Action.Capture,
+                    is Action.DrawLine, is Action.Grid, Action.Capture, is Action.WriteExport,
                     is Action.Within, is Action.AsAgent, is Action.SensorAddRect, is Action.SensorAddCircle,
                     is Action.SensorDrawLine, is Action.SensorEraseRect, is Action.SensorEraseCircle,
                     is Action.SensorErase, is Action.SensorGrid, is Action.SensorPaste, is Action.SetGeometryBoundary -> {

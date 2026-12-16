@@ -70,6 +70,13 @@ class NetbioDynEvaluator(
     var absoluteCoordinates: Boolean = false
 
     /**
+     * Vrai pendant l'évaluation d'un export (formule de colonne ou prédicat global) : les
+     * fonctions globales `population(id)` et `totalAgents()` sont disponibles, et les tests
+     * d'état aussi. Hors de ce contexte, elles sont refusées comme des fonctions inconnues.
+     */
+    var exportContextAllowed: Boolean = false
+
+    /**
      * Mask of the agent types present among the eight neighbours of the current cell: bit `id`
      * is set when at least one neighbour holds the grain `id`.
      *
@@ -90,7 +97,7 @@ class NetbioDynEvaluator(
     private val dynamicVariables = setOf("step", "x", "y", "z", "current", "B", "M", "E")
 
     /** Codes en lettres des tests d'état et des parois (type, côté). */
-    private val codeLetters = setOf("B", "M", "E", "F", "S", "G", "L", "R", "U", "D", "N", "T")
+    private val codeLetters = setOf("B", "M", "E", "F", "S", "G", "X", "L", "R", "U", "D", "N", "T")
 
     /** Noms d'adresses : `reactive(n)`, `product(n)`, `created(n)` — utilisables seulement
      *  comme argument d'une opération de propriété. */
@@ -98,6 +105,7 @@ class NetbioDynEvaluator(
 
     override fun hasFunction(name: String): Boolean =
         stateTestFunctions.contains(name) || dynamicFunctions.contains(name) ||
+            (exportContextAllowed && (name == "population" || name == "totalAgents")) ||
             addressFunctions.contains(name) || super.hasFunction(name)
 
     /**
@@ -125,6 +133,7 @@ class NetbioDynEvaluator(
         "F" -> ActivationTarget.Field.numericCode.v
         "S" -> ActivationTarget.Sensor.numericCode.v
         "G" -> ActivationTarget.Geometry.numericCode.v
+        "X" -> ActivationTarget.Export.numericCode.v
         else -> super.variable(name)
     }
 
@@ -198,6 +207,27 @@ class NetbioDynEvaluator(
         }
         "get" -> getProperty(args)
         "measure" -> measureValue(args)
+        "population" -> {
+            if (!exportContextAllowed) throw EvaluationException(
+                "population is only available in an export formula or predicate"
+            )
+            expectArity(name, args, 1)
+            val id = args[0].int
+            var count = 0
+            simulator?.agents?.forEach { agent ->
+                if (agent >= 0 && (id < 0 || agent == id)) count += 1
+            }
+            count.v
+        }
+        "totalAgents" -> {
+            if (!exportContextAllowed) throw EvaluationException(
+                "totalAgents is only available in an export formula or predicate"
+            )
+            expectArity(name, args, 0)
+            var count = 0
+            simulator?.agents?.forEach { agent -> if (agent >= 0) count += 1 }
+            count.v
+        }
         "rand" -> randValue(args)
         "reactive", "product", "created", "r", "p", "c" -> throw EvaluationException(
             "$name(n) is an address: write it inside get, set, copy, transfer, add or sub"
@@ -295,6 +325,7 @@ class NetbioDynEvaluator(
                     ActivationTarget.Field -> (sim != null && sim.isFieldActive(id)).v
                     ActivationTarget.Sensor -> (sim != null && sim.isMeasureActive(id)).v
                     ActivationTarget.Geometry -> (sim != null && sim.isGeometryActive(id)).v
+                    ActivationTarget.Export -> (sim != null && sim.isExportActive(id)).v
                 }
             }
             "IsBehaviourActive" -> {
@@ -721,10 +752,10 @@ class NetbioDynEvaluator(
     private fun activationTargetArgument(name: String, args: List<Value>): ActivationTarget {
         val value = args[0]
         if (value is BooleanValue) throw EvaluationException(
-            "$name expects the type first — $name(B, 2), $name(M, 0), $name(E, 1), $name(F, 0), $name(S, 0), $name(G, 0) — not a boolean"
+            "$name expects the type first — $name(B, 2), $name(M, 0), $name(E, 1), $name(F, 0), $name(S, 0), $name(G, 0), $name(X, 0) — not a boolean"
         )
         return ActivationTarget.fromNumeric(value.int) ?: throw EvaluationException(
-            "$name expects the type first — B (behaviour), M (modifier), E (execution block), F (field), S (sensor) or G (geometry) — " +
+            "$name expects the type first — B (behaviour), M (modifier), E (execution block), F (field), S (sensor), G (geometry) or X (export) — " +
                 "then the identifier, for instance $name(B, 2); got the number ${value.int} as its type"
         )
     }
@@ -1254,6 +1285,68 @@ fun validateNumericFormula(formula: String, grainIds: Set<Int>? = null): String?
         e.message
     }
 }
+
+/**
+ * Validation d'une expression d'export : contexte global (fin de pas, hors case), comme la
+ * condition d'un modificateur, mais `rand()` est autorisé et les fonctions globales
+ * `population(id)` / `totalAgents()` existent. Les fonctions qui lisent le voisinage d'une case
+ * (`countEmpty`, `onAgent`, prédicats d'ensemble) et `get(...)`/`age(n)` sont refusées.
+ */
+private fun validateExportExpression(formula: String, expected: ExprType): String? {
+    if (formula.isBlank()) return "The formula is empty"
+    val parsed = runCatching { formula.parseExpression() }.getOrNull() ?: run {
+        return runCatching { formula.parseExpression() }.exceptionOrNull()?.message
+    }
+    parsed.reactiveAccessError("une formule d'export")?.let { return it }
+    val refused = listOf("get", "age", "countEmpty", "onAgent") + neighbourSetFunctions
+    refused.firstOrNull { parsed.containsFunctionCall(it) }?.let { name ->
+        return when (name) {
+            "get" -> "get(...) reads the cell of a behaviour: an export has no current cell; use measure(...), agent(x, y) or ageAt(x, y)"
+            "age" -> "age(n) reads the reactives of a behaviour: use ageAt(x, y) in an export"
+            else -> "$name() reads the neighbourhood of a cell: it is refused in an export"
+        }
+    }
+    val evaluator = createEvaluator().also {
+        it.stateTestsAllowed = true
+        it.exportContextAllowed = true
+    }
+    val errors = evaluator.check(parsed)
+    if (errors.isNotEmpty()) return errors.first().message
+    val inferred = try {
+        parsed.inferType()
+    } catch (e: Exception) {
+        return e.message
+    }
+    if (inferred != expected) {
+        return when (expected) {
+            ExprType.Number -> "Formula must return a number"
+            ExprType.Boolean -> "Formula must be a logical predicate returning true or false"
+            ExprType.String -> "Formula must return a string"
+        }
+    }
+    if (!parsed.containsFunctionCall("rand")) {
+        try {
+            evaluator.evaluate(parsed)
+        } catch (e: Exception) {
+            return e.message
+        }
+    }
+    return null
+}
+
+/** Valide la formule d'une colonne d'export : syntaxe, contexte et type déclaré. */
+fun validateExportFormula(formula: String, type: ExportColumnType, model: GrainModel? = null): String? {
+    val expected = when (type) {
+        ExportColumnType.NUMBER -> ExprType.Number
+        ExportColumnType.BOOLEAN -> ExprType.Boolean
+        ExportColumnType.STRING -> ExprType.String
+    }
+    return validateExportExpression(formula, expected)
+}
+
+/** Valide le prédicat global d'un export : booléen, dans le contexte d'export. */
+fun validateExportPredicate(formula: String): String? =
+    validateExportExpression(formula, ExprType.Boolean)
 
 object SimpleFieldEvaluator : FieldEvaluator {
     override fun evaluateField(/*step: Int, position: Position, */current: Float): Float = current
