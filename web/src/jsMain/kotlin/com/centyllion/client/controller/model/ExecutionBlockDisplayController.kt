@@ -82,7 +82,7 @@ class ExecutionBlockDisplayController(
         enabledSwitch.root.addEventListener("click", { event: Event -> event.stopPropagation() })
     }
 
-    val titleLabel = Label("${block.name} (${block.id})")
+    val titleLabel = Label("${block.name} (E,${block.id})")
 
     // --- order in the execution sequence ---
 
@@ -216,7 +216,7 @@ class ExecutionBlockDisplayController(
         rows.add(groupHeader(page.i18n("Behaviours"), addBehaviourButton))
         behaviourRows = data.behaviours.map { behaviour ->
             val row = itemRow(
-                reactionView(page, context, behaviour), "${behaviour.name} (${behaviour.id})", behaviour,
+                reactionView(page, context, behaviour), "${behaviour.name} (B,${behaviour.id})", behaviour,
                 behaviour.enabled, "data-behaviour-id", behaviour.id,
                 toggle = { enabled -> onToggleBehaviourEnabled(behaviour, enabled) },
                 transfer = { onTransferBehaviour(behaviour) },
@@ -229,7 +229,7 @@ class ExecutionBlockDisplayController(
         rows.add(groupHeader(page.i18n("Modifiers"), addModifierButton, spaced = true))
         data.modifiers.forEach { modifier ->
             val row = itemRow(
-                Icon("sliders-h", Size.Small), "${modifier.name} (${modifier.id})", modifier,
+                Icon("sliders-h", Size.Small), "${modifier.name} (M,${modifier.id})", modifier,
                 modifier.enabled, "data-modifier-id", modifier.id,
                 toggle = { enabled -> onToggleModifierEnabled(modifier, enabled) },
                 transfer = { onTransferModifier(modifier) },
@@ -279,7 +279,7 @@ class ExecutionBlockDisplayController(
 
     override fun refresh() {
         // an implicit block has no name of its own: it is shown with the default one
-        titleLabel.text = "${data.name.ifBlank { page.i18n("Execution block") }} (${data.id})"
+        titleLabel.text = "${data.name.ifBlank { page.i18n("Execution block") }} (E,${data.id})"
         enabledSwitch.checked = data.enabled
 
         val index = context.executionBlocks.indexOfFirst { it.uuid == data.uuid }
