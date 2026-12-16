@@ -980,7 +980,11 @@ data class GrainModel(
                 copy(executionBlocks = blocks)
             }
         }
-        return withBlocks.withUniqueIds().relinked()
+        val migrated = withBlocks.withUniqueIds().relinked()
+        // géométries : l'ancienne liste de boundaries se replie en un masque et une table de cibles
+        val migratedGeometries = migrated.geometries.map { it.migrated() }
+        return if (migratedGeometries == migrated.geometries) migrated
+        else migrated.copy(geometries = migratedGeometries)
     }
 
     /**
