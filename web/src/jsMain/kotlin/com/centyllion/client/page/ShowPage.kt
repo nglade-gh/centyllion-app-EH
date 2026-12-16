@@ -428,7 +428,7 @@ class ShowPage(override val appContext: AppContext) : BulmaPage {
     private fun requiredMode(model: ModelAndSimulation): ExpertiseMode = when {
         model.expert || model.model.modifiers.isNotEmpty() ||
             (model.model.executionBlocks.isNotEmpty() && !model.model.hasImplicitBlock) -> ExpertiseMode.Expert
-        model.model.fields.isNotEmpty() || model.model.geometries.isNotEmpty() -> ExpertiseMode.Advanced
+        model.model.fields.isNotEmpty() || model.model.geometries.isNotEmpty() || model.model.exports.isNotEmpty() -> ExpertiseMode.Advanced
         else -> ExpertiseMode.Beginner
     }
 
