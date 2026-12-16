@@ -147,6 +147,8 @@ object French: Locale {
         "Age" -> "Âge"
         "Initial age" -> "Âge initial"
         "built in, unsigned integer" -> "intégrée, entier non signé"
+        "Reduce the grid window (right click: dezoom)" -> "Réduire la fenêtre de la grille (clic droit : dézoom)"
+        "Enlarge the grid window (right click: dezoom)" -> "Agrandir la fenêtre de la grille (clic droit : dézoom)"
         "Age type" -> "entier non signé [intégrée]"
         "Boundary conditions" -> "Conditions aux limites"
         "Left" -> "Gauche"
