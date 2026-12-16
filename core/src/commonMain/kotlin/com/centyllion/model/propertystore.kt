@@ -73,6 +73,26 @@ class PropertyStore(val type: PropertyType, val cells: Int) {
     /** Remet la case [index] à [default] (l'apparition d'un agent). */
     fun reset(index: Int, default: PropertyValue, writeNext: Boolean = false) = set(index, default, writeNext)
 
+    /**
+     * Copie la valeur **courante** de [from] dans le tampon suivant de [to].
+     *
+     * Pendant un pas parallèle, `copyValues(..., writeNext = true)` lit et écrit le même tampon :
+     * une case déjà modifiée ce pas-ci par un autre agent fournissait alors une valeur qui ne lui
+     * appartenait plus. Ici la lecture se fait toujours dans l'état du début du pas.
+     */
+    fun copyCurrentToNext(from: Int, to: Int) {
+        if (from < 0 || to < 0 || from >= cells || to >= cells) return
+        if (nextInts.isNotEmpty()) nextInts[to] = ints[from]
+        if (nextReals.isNotEmpty()) {
+            val arity = maxOf(type.arity, 1)
+            for (component in 0 until arity) {
+                nextReals[to * arity + component] = reals[from * arity + component]
+            }
+        }
+        if (nextBools.isNotEmpty()) nextBools[to] = bools[from]
+        if (nextTexts.isNotEmpty()) nextTexts[to] = texts[from]
+    }
+
     /** Recopie toutes les valeurs de [from] en [to] (déplacement, transformation). */
     fun copyValues(from: Int, to: Int, writeNext: Boolean = false) {
         if (from < 0 || to < 0 || from >= cells || to >= cells) return

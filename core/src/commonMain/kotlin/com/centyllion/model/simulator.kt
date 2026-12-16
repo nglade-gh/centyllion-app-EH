@@ -229,6 +229,17 @@ class ApplicableBehavior(
         // applies reactions
         pairs.forEach { (reaction, reactive) ->
             val newAge = ageForTransfers(simulator, reaction.transfers, reaction.sourceReactive, reaction.productId)
+            // une réaction sur une case VIDE (un déplacement, une division) crée le produit
+            // ailleurs : il doit hériter des propriétés de l'agent principal, sinon il naît avec
+            // les valeurs de la case, c'est-à-dire 0
+            if (reaction.reactiveId == -1 && reactive.index != index) {
+                simulator.copyPropertyValues(index, reactive.index)
+                // un déplacement vide la case de départ : sans ce nettoyage, le prochain agent
+                // qui s'y installe hériterait des valeurs de l'occupant précédent
+                if (behaviour.mainProductId == -1) {
+                    simulator.resetPropertyValues(index, simulator.idAtIndex(index))
+                }
+            }
             simulator.transform(reactive.index, reactive.index, reaction.productId, newAge)
             applyPropertyTransfers(simulator, reaction.transfers, reactive.index, reaction.productId, productCells)
         }
@@ -300,6 +311,49 @@ class Simulator(
     private var cellBoundary = IntArray(0)
 
     /**
+     * Prédicats compilés des géométries actives, alignés sur [activeGeometries] : chaque table
+     * associe une cible qui porte un prédicat à son expression analysée (GEOMETRY.md §3). Vide
+     * pour une géométrie sans prédicat. Un prédicat qui ne s'analyse pas est absent de la table :
+     * il ne correspond à rien (le diagnostic le signale).
+     */
+    private var geometryPredicates: Array<Map<BoundaryTarget, Expression>> = emptyArray()
+
+    /**
+     * Vrai quand au moins un prédicat est compilé : faux pour tous les modèles sans prédicat,
+     * qui gardent le chemin court (GEOMETRY.md §8).
+     */
+    var hasGeometryPredicates: Boolean = false
+        private set
+
+    /** Évaluateur des prédicats de conditions aux limites, créé au premier besoin. */
+    private var predicateEvaluator: NetbioDynEvaluator? = null
+
+    private fun predicateEvaluator(): NetbioDynEvaluator =
+        predicateEvaluator ?: NetbioDynEvaluator(this).also { predicateEvaluator = it }
+
+    /**
+     * Évalue le prédicat de [target] sur la case [cell] (`x`, `y` de la formule). [emptyGrain]
+     * est le type de l'agent créé sur une case vide (ses valeurs par défaut sont lues), `-1`
+     * pour un agent existant. Une formule en erreur ne correspond pas.
+     */
+    private fun predicateHolds(geometryIndex: Int, target: BoundaryTarget, cell: Int, emptyGrain: Int): Boolean {
+        val expression = geometryPredicates.getOrNull(geometryIndex)?.get(target) ?: return false
+        val evaluator = predicateEvaluator()
+        val width = simulation.width
+        evaluator.x = (if (width > 0) cell % width else 0).v
+        evaluator.y = (if (width > 0) cell / width else 0).v
+        evaluator.step = step.v
+        evaluator.emptyCellGrain = emptyGrain
+        return try {
+            evaluator.evaluate(expression).boolean
+        } catch (_: Exception) {
+            false
+        } finally {
+            evaluator.emptyCellGrain = -1
+        }
+    }
+
+    /**
      * Vrai quand au moins une géométrie active couvre une case : drapeau tenu par
      * [rebuildGeometry], jamais recalculé dans les boucles chaudes (GEOMETRY.md §8).
      */
@@ -358,6 +412,21 @@ class Simulator(
             val active = runtimeGeometryEnabled.getOrNull(index) ?: geometry.enabled
             if (active) activeGeometries.add(geometry)
         }
+        // prédicats des cibles : analysés une fois ici, jamais dans les boucles de pas
+        geometryPredicates = Array(activeGeometries.size) { index ->
+            val compiled = mutableMapOf<BoundaryTarget, Expression>()
+            for (target in activeGeometries[index].targets) {
+                val text = when (target) {
+                    is BoundaryTarget.Agent -> target.predicate
+                    is BoundaryTarget.Field -> target.predicate
+                }
+                if (text.isNotBlank()) {
+                    runCatching { text.parseExpression() }.getOrNull()?.let { compiled[target] = it }
+                }
+            }
+            compiled
+        }
+        hasGeometryPredicates = geometryPredicates.any { it.isNotEmpty() }
         cellBoundary = IntArray(simulation.dataSize) { -1 }
         val width = simulation.width
         val height = simulation.height
@@ -386,11 +455,27 @@ class Simulator(
         return index >= 0 && activeGeometries[index].id == geometryId
     }
 
-    /** Vrai quand le type d'agent [grainId] est bloqué sur la case [cell] (case-frontière seulement). */
-    fun boundaryBlocked(cell: Int, grainId: Int): Boolean {
+    /**
+     * Vrai quand le type d'agent [grainId] est bloqué sur la case [cell] (case-frontière
+     * seulement). [from] est la case où lire l'agent : sa case pour un déplacement ([cell] par
+     * défaut), [emptyCell] = vrai pour une création sur une case vide (les valeurs par défaut du
+     * type sont alors lues, GEOMETRY.md §3).
+     */
+    fun boundaryBlocked(cell: Int, grainId: Int, from: Int = cell, emptyCell: Boolean = false): Boolean {
         if (cell !in cellBoundary.indices) return false
         val index = cellBoundary[cell]
-        return index >= 0 && activeGeometries[index].agentBlocked(grainId)
+        if (index < 0) return false
+        val geometry = activeGeometries[index]
+        if (!hasGeometryPredicates || geometryPredicates[index].isEmpty()) return geometry.agentBlocked(grainId)
+        var blocked = true
+        for (target in geometry.targets) {
+            if (target !is BoundaryTarget.Agent) continue
+            if (target.grain != null && target.grain != grainId) continue
+            if (target.predicate.isNotBlank() &&
+                !predicateHolds(index, target, from, if (emptyCell) grainId else -1)) continue
+            blocked = !target.open
+        }
+        return blocked
     }
 
     /** État du champ [fieldId] sur la case [cell] : null si la case n'est pas une frontière. */
@@ -400,7 +485,18 @@ class Simulator(
         if (index < 0) return null
         val geometry = activeGeometries[index]
         geometryFieldOverrides[geometry.id to fieldId]?.let { return it }
-        return geometry.fieldState(fieldId)
+        if (!hasGeometryPredicates || geometryPredicates[index].isEmpty()) return geometry.fieldState(fieldId)
+        var mode = BoundaryFieldMode.NEUMANN
+        var value = 0.0
+        for (target in geometry.targets) {
+            if (target !is BoundaryTarget.Field) continue
+            if (target.field != null && target.field != fieldId) continue
+            // prédicat évalué par case : une ligne ne correspond que là où il est vrai
+            if (target.predicate.isNotBlank() && !predicateHolds(index, target, cell, -1)) continue
+            mode = target.mode
+            value = target.value ?: 0.0
+        }
+        return mode to value
     }
 
     // ------------------------------------------- sélection et presse-papiers des scripts
@@ -473,7 +569,7 @@ class Simulator(
             if (agents[slot] >= 0 && !overwrite) continue
             val grainId = if (forcedGrain >= 0) forcedGrain else id
             if (grainForId(grainId) == null) continue
-            if (hasGeometry && boundaryBlocked(slot, grainId)) continue
+            if (hasGeometry && boundaryBlocked(slot, grainId, emptyCell = true)) continue
             agents[slot] = grainId
             ages[slot] = 0
             resetPropertyValues(slot, grainId)
@@ -1605,7 +1701,7 @@ class Simulator(
         // fermée pour le produit
         if (hasGeometry && behaviour.mainReactiveId == -1 && behaviour.mainProductId >= 0) {
             val born = model.grainForId(behaviour.mainProductId)
-            if (born != null && boundaryBlocked(i, born.id)) return
+            if (born != null && boundaryBlocked(i, born.id, emptyCell = true)) return
         }
         // a behaviour with a closed wall only sees the neighbours that are not hidden by it
         val visibleOnly = behaviour.hasClosedBoundary && cell.hideNeighboursBehind(behaviour.boundaryConditions) > 0
@@ -1625,10 +1721,16 @@ class Simulator(
                 val bc = productGrain?.boundaryConditions
                 val sourceBlocked = hasGeometry && reaction.reactiveId == -1 && behaviour.mainProductId == -1 &&
                         mainGrain >= 0 && boundaryBlocked(i, mainGrain)
+                // l'agent qui arrive dans la case vide voisine : le même agent s'il garde son type
+                // (un déplacement — ses propriétés se lisent sur sa case), sinon un nouvel agent
+                // (les valeurs par défaut du type, GEOMETRY.md §3)
+                val movingAgent = productGrain != null && mainGrain >= 0 && productGrain.id == mainGrain
                 neighbours.filter { (d, a) ->
                     !sourceBlocked && reaction.acceptsNeighbour(a.reactiveId) && reaction.allowedDirection.contains(d) &&
                             (bc == null || !bc.crossed(position, d, simulation.width, simulation.height)) &&
-                            (!hasGeometry || productGrain == null || !boundaryBlocked(a.index, productGrain.id))
+                            (!hasGeometry || productGrain == null ||
+                                    !boundaryBlocked(a.index, productGrain.id,
+                                        from = if (movingAgent) i else a.index, emptyCell = !movingAgent))
                 }
             }
 
@@ -2227,7 +2329,7 @@ class Simulator(
                         var guard = 0
                         while (remaining > 0 && guard < agents.size * 4) {
                             val slot = random.nextInt(0, agents.size)
-                            if (agents[slot] < 0 && !(hasGeometry && boundaryBlocked(slot, id))) {
+                            if (agents[slot] < 0 && !(hasGeometry && boundaryBlocked(slot, id, emptyCell = true))) {
                                 agents[slot] = id
                                 ages[slot] = 0
                                 remaining -= 1
@@ -2245,7 +2347,7 @@ class Simulator(
                                 action.x1.evalInt(evaluator), action.y1.evalInt(evaluator),
                                 action.x2.evalInt(evaluator), action.y2.evalInt(evaluator), action.fill
                             )
-                        ) { slot -> if (agents[slot] < 0 && !(hasGeometry && boundaryBlocked(slot, id))) candidates.add(slot) }
+                        ) { slot -> if (agents[slot] < 0 && !(hasGeometry && boundaryBlocked(slot, id, emptyCell = true))) candidates.add(slot) }
                         repeat(minOf(action.count.evalInt(evaluator), candidates.size)) {
                             val slot = candidates.removeAt(random.nextInt(0, candidates.size))
                             agents[slot] = id
@@ -2262,7 +2364,7 @@ class Simulator(
                                 action.x.evalInt(evaluator), action.y.evalInt(evaluator),
                                 action.radius.evalInt(evaluator), action.fill
                             )
-                        ) { slot -> if (agents[slot] < 0 && !(hasGeometry && boundaryBlocked(slot, id))) candidates.add(slot) }
+                        ) { slot -> if (agents[slot] < 0 && !(hasGeometry && boundaryBlocked(slot, id, emptyCell = true))) candidates.add(slot) }
                         repeat(minOf(action.count.evalInt(evaluator), candidates.size)) {
                             val slot = candidates.removeAt(random.nextInt(0, candidates.size))
                             agents[slot] = id
@@ -2547,7 +2649,7 @@ class Simulator(
                         val id = action.grain.evalInt(evaluator)
                         if (grainForId(id) == null) continue
                         val target = offsetIndex(index, action.dx.evalInt(evaluator), action.dy.evalInt(evaluator))
-                        if (targetAgents[target] < 0 && !(hasGeometry && boundaryBlocked(target, id))) {
+                        if (targetAgents[target] < 0 && !(hasGeometry && boundaryBlocked(target, id, emptyCell = true))) {
                             targetAgents[target] = id
                             targetAges[target] = model.initialAgeOf(id)
                             resetPropertyValues(target, id)
@@ -2604,7 +2706,7 @@ class Simulator(
                         // géométries : une case-frontière fermée pour ce type refuse le mouvement,
                         // à l'arrivée comme au départ (un agent dessus reste immobile)
                         if (targetAgents[source] == id &&
-                            !(hasGeometry && (boundaryBlocked(target, id) || boundaryBlocked(source, id)))
+                            !(hasGeometry && (boundaryBlocked(target, id, from = source) || boundaryBlocked(source, id, from = source)))
                         ) {
                             val movedAge = targetAges[source]
                             when {
@@ -2892,7 +2994,7 @@ class Simulator(
         declaredProperty(cell, property)?.defaultValue
 
     /** Un agent apparaît : ses propriétés prennent la valeur par défaut de son type. */
-    private fun resetPropertyValues(index: Int, grainId: Int) {
+    fun resetPropertyValues(index: Int, grainId: Int) {
         val grain = model.grainForId(grainId) ?: return
         val next = parallelUpdate && inStep
         grain.properties.forEach { property ->
@@ -2903,10 +3005,14 @@ class Simulator(
     }
 
     /** Les valeurs suivent l'agent qui se déplace ou se transforme. */
-    private fun copyPropertyValues(from: Int, to: Int) {
+    fun copyPropertyValues(from: Int, to: Int) {
         if (from == to) return
-        val next = parallelUpdate && inStep
-        propertyStores.values.forEach { it.copyValues(from, to, next) }
+        if (parallelUpdate && inStep) {
+            // la source est lue dans l'état du début du pas, la destination écrite dans le tampon
+            propertyStores.values.forEach { it.copyCurrentToNext(from, to) }
+        } else {
+            propertyStores.values.forEach { it.copyValues(from, to, false) }
+        }
     }
 
     /** Échange les valeurs de deux cases (échange de deux agents de même type). */
