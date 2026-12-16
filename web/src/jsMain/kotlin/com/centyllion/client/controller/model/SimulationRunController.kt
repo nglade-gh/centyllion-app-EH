@@ -11,6 +11,7 @@ import com.centyllion.client.capture.CaptureResult
 import com.centyllion.client.capture.DataExportResult
 import com.centyllion.client.capture.WorkFolder
 import com.centyllion.client.journal.JournalPanel
+import com.centyllion.client.controller.utils.withTooltip
 import com.centyllion.client.page.BulmaPage
 import com.centyllion.client.toggleElementToFullScreen
 import com.centyllion.model.Geometry
@@ -135,6 +136,16 @@ class SimulationRunController(
 
     val resetOrbitButton = iconButton(Icon("compress-arrows-alt"), rounded = true) {
         simulationViewController.resetCamera()
+    }
+
+    /** Loupe - : réduit la fenêtre de la grille (les cases affichées restent les mêmes). */
+    val reduceGridWindowButton = iconButton(Icon("search-minus"), rounded = true) {
+        simulationViewController.shrinkGridWindow()
+    }
+
+    /** Loupe + : agrandit la fenêtre de la grille jusqu'à sa taille maximale. */
+    val enlargeGridWindowButton = iconButton(Icon("search-plus"), rounded = true) {
+        simulationViewController.enlargeGridWindow()
     }
 
     val fullscreenButton = iconButton(Icon("expand-arrows-alt"), rounded = true) {
@@ -362,6 +373,7 @@ class SimulationRunController(
             geometryField
         ),
         right = listOf(
+            BField(Control(reduceGridWindowButton), Control(enlargeGridWindowButton), grouped = true),
             BField(Control(resetOrbitButton), Control(fullscreenButton), grouped = true)
         )
     )
@@ -432,6 +444,15 @@ class SimulationRunController(
             MutationObserverInit(childList = true, subtree = true, attributes = true)
         )
         window.setTimeout({ animationCallback(0.0) }, 250)
+        reduceGridWindowButton.withTooltip(page.i18n("Reduce the grid window (right click: dezoom)"))
+        enlargeGridWindowButton.withTooltip(page.i18n("Enlarge the grid window (right click: dezoom)"))
+        // un clic droit sur l'une des deux loupes dézoome la fenêtre de grille
+        listOf(reduceGridWindowButton, enlargeGridWindowButton).forEach { button ->
+            button.root.addEventListener("contextmenu", { event ->
+                event.preventDefault()
+                simulationViewController.shrinkGridWindow()
+            })
+        }
     }
 
     fun setFpsColor(slowed: Boolean) {
