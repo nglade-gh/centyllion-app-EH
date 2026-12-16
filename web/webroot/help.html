@@ -1918,12 +1918,14 @@ measure("Bordure", "densite")   // par nom de mesure</code></pre>
     en mode normal comme en mode expert) composé de <b>boundaries</b> éditables. Chaque boundary est
     un <b>masque de cases</b> — mêmes formes que les mesures (point, ligne, stencil, rectangle, cercle,
     Add/Sub, ordre) — et une <b>table de cibles</b> : les cases qu'elle couvre sortent du domaine.
+    Le rectangle et le cercle sont <b>pleins ou vides</b> : l'interrupteur <i>Fill</i> les donne pleins,
+    sinon la forme n'est que son contour (l'anneau du disque) — vide par défaut à la création.
   </p>
   <ul>
     <li><b>Agents</b> : une cible <code>agent</code> nomme un type et dit s'il passe (<i>Open</i>) ou
-      s'il est bloqué (<i>Closed</i>). Sans cible correspondante, le type est bloqué ; aucune case de
-      boundary ne porte jamais d'agent (les agents posés dessus au départ sont retirés, avec un
-      avertissement au diagnostic).</li>
+      s'il est bloqué (<i>Closed</i>). Sans cible correspondante, le type est bloqué : il ne peut ni
+      entrer sur une case de boundary ni en sortir ; un agent déjà posé dessus n'est pas retiré, il
+      reste immobile. Un type <i>Open</i> entre, traverse et sort librement.</li>
     <li><b>Champs</b> : une cible <code>field</code> nomme un champ (ou tous) et son état — <code>N</code>
       (aucun flux, défaut), <code>T</code> (transparent : le champ traverse) ou <code>D</code> avec une
       valeur (la case est un ghost maintenu à cette valeur).</li>
@@ -1938,8 +1940,8 @@ measure("Bordure", "densite")   // par nom de mesure</code></pre>
   </p>
   <p>
     <b>Éditeur</b> (onglet Modèle) : nom, description, commutateur <i>Active</i> ; la liste des
-    boundaries (formes avec Add/Sub et l'ordre, cibles agent/champ, diagnostic) et l'aperçu du
-    masque sur la grille réelle. La superposition teinte les cases-frontières de la géométrie
+    boundaries (formes avec Add/Sub, l'ordre et l'interrupteur <i>Fill</i> du rectangle et du cercle,
+    cibles agent/champ, diagnostic) et l'aperçu du masque sur la grille réelle. La superposition teinte les cases-frontières de la géométrie
     choisie, et d'elle seule.
   </p>
   <p>
