@@ -1202,7 +1202,16 @@ class Simulator(
 
     var step = 0
 
-    private val allBehaviours = model.behaviours + model.grains.mapNotNull { it.moveBehaviour() }
+    /**
+     * Comportements engendrés déjà présents dans le modèle : les proxies correspondants ne
+     * sont plus ajoutés en douce par le moteur (sans cela, un déplacement ou une demi-vie
+     * explicite serait exécuté deux fois).
+     */
+    private val explicitProxyBehaviours = model.behaviours.mapNotNull { it.grainProxy }.toSet()
+
+    private val allBehaviours = model.behaviours + model.grains
+        .filter { GrainProxyBehaviour(it.id, GrainProxyKind.MOVEMENT) !in explicitProxyBehaviours }
+        .mapNotNull { it.moveBehaviour() }
 
     private val speeds = allBehaviours.associateWith { it.probability }.toMutableMap()
 
@@ -1946,7 +1955,8 @@ class Simulator(
             var alive = true
             // a step counts its deaths and its ages once, whatever the number of blocks
             if (firstPass) {
-                if (grain.halfLife > 0.0 && random.nextDouble(i) <= grain.deathProbability) {
+                val explicitHalfLife = GrainProxyBehaviour(grain.id, GrainProxyKind.HALF_LIFE) in explicitProxyBehaviours
+                if (!explicitHalfLife && grain.halfLife > 0.0 && random.nextDouble(i) <= grain.deathProbability) {
                     // it dies, doesn't count
                     transform(i, i, null)
                     dead.add(i)
