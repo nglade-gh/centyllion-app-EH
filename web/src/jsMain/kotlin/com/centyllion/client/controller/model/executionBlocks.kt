@@ -72,7 +72,7 @@ fun GrainModel.copyOf(behaviour: Behaviour): Behaviour {
     val newId = availableBehaviourId()
     return behaviour.copy(
         id = newId,
-        name = copyName(behaviour.name.withoutGrainProxySuffix(), behaviours.map { it.name }),
+        name = copyName(behaviour.name.withoutGrainProxyMarker(), behaviours.map { it.name }),
         uuid = uuid4(),
         // une copie est un comportement ordinaire : elle ne pilote pas le proxy de l'agent
         grainProxy = null

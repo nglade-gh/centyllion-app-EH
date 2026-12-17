@@ -387,7 +387,7 @@ class ModelController(
                     data = data.copy(model = detachedModel)
                     syncActivationSwitch("data-behaviour-id", current.id, proposed.enabled)
                     controller.data = detachedModel.behaviours.firstOrNull { it.uuid == current.uuid }
-                        ?: proposed.copy(grainProxy = null, name = proposed.name.withoutGrainProxySuffix())
+                        ?: proposed.copy(grainProxy = null, name = proposed.name.withoutGrainProxyMarker())
                 }
             )
             return
