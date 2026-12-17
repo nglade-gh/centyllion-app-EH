@@ -1103,6 +1103,11 @@ anciens fichiers restent inchangés et `migrated()` crée les comportements manq
   l'onglet Modèle). La copie d'un comportement engendré est un comportement ordinaire non lié.
 - Dans Endless Bloom, les comportements engendrés sont instanciés dans le **premier bloc
   d'exécution** (`executionBlocks[0]`), y sont mis à jour et en sont retirés à leur suppression.
+- Protéger les comportements de base : modifier dans l'éditeur de comportement un champ hors des
+  paramètres du proxy (prédicat, formule, action, réaction/produit, propriété, parois) ouvre un
+  avertissement ; **Annuler** rétablit l'éditeur, **Continuer** coupe le lien (`grainProxy = null`),
+  remet la demi-vie ou la vitesse de l'agent à 0 et conserve le comportement comme comportement
+  ordinaire.
 - Le moteur n'ajoute plus le déplacement ou la mort implicites quand le comportement explicite
   existe ; un modèle construit sans migration garde l'ancien repli. Les modèles de référence qui
   portent une demi-vie changent de trajectoire (décision de conception, voir
