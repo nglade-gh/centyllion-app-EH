@@ -72,8 +72,10 @@ fun GrainModel.copyOf(behaviour: Behaviour): Behaviour {
     val newId = availableBehaviourId()
     return behaviour.copy(
         id = newId,
-        name = copyName(behaviour.name, behaviours.map { it.name }),
-        uuid = uuid4()
+        name = copyName(behaviour.name.withoutGrainProxyMarker(), behaviours.map { it.name }),
+        uuid = uuid4(),
+        // une copie est un comportement ordinaire : elle ne pilote pas le proxy de l'agent
+        grainProxy = null
     )
 }
 
@@ -117,14 +119,21 @@ fun GrainModel.copyModifierTo(modifier: SimulationModifier, target: ExecutionBlo
 fun GrainModel.addBehaviourToSingleBlock(behaviour: Behaviour): GrainModel =
     executionBlocks.singleOrNull()?.let { addBehaviourTo(it, behaviour) } ?: copy(behaviours = behaviours + behaviour)
 
-/** Removes [behaviour] from the model and from every block (a deletion, not a move). */
-fun GrainModel.dropBehaviourEverywhere(behaviour: Behaviour): GrainModel =
-    withBlocks(
+/**
+ * Removes [behaviour] from the model and from every block (a deletion, not a move). Le passage
+ * par [GrainModel.dropBehaviour] remet aussi à zéro le proxy d'agent quand le comportement est
+ * engendré (déplacement ou demi-vie).
+ */
+fun GrainModel.dropBehaviourEverywhere(behaviour: Behaviour): GrainModel {
+    val dropped = dropBehaviour(behaviour)
+    if (dropped !== this) return dropped
+    return withBlocks(
         executionBlocks.map { block ->
             if (block.behaviours.none { it.uuid == behaviour.uuid }) block
             else block.copy(behaviours = block.behaviours.filter { it.uuid != behaviour.uuid })
         }
     )
+}
 
 /** Removes [modifier] from the model and from every block (a deletion, not a move). */
 fun GrainModel.dropModifierEverywhere(modifier: SimulationModifier): GrainModel =
