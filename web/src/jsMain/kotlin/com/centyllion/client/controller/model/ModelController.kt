@@ -383,9 +383,11 @@ class ModelController(
                 },
                 Button(page.i18n("Continue"), color = ElementColor.Warning) {
                     proxyBreakPending = false
-                    data = data.copy(model = data.model.detachGrainProxy(current, proposed))
+                    val detachedModel = data.model.detachGrainProxy(current, proposed)
+                    data = data.copy(model = detachedModel)
                     syncActivationSwitch("data-behaviour-id", current.id, proposed.enabled)
-                    controller.data = proposed.copy(grainProxy = null)
+                    controller.data = detachedModel.behaviours.firstOrNull { it.uuid == current.uuid }
+                        ?: proposed.copy(grainProxy = null, name = proposed.name.withoutGrainProxySuffix())
                 }
             )
             return
