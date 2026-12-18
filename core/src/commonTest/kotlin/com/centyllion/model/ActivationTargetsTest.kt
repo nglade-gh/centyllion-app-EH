@@ -111,11 +111,11 @@ class ActivationTargetsTest {
     ): GrainModel {
         val stay = Behaviour(
             name = "stay", mainReactiveId = 0, mainProductId = 0, id = 0,
-            actions = "Add(1, 1, 0)"
+            actions = "AddProduct(1, 1, 0)"
         )
         val spawn = Behaviour(
             name = "spawn", mainReactiveId = 0, mainProductId = 0, id = 1,
-            actions = "Add(2, 5)"
+            actions = "AddProduct(2, 5)"
         )
         val modifier = SimulationModifier(
             name = "switch", id = 0, formula = "step == 1", actions = modifierActions
