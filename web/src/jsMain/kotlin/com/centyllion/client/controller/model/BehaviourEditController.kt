@@ -174,7 +174,7 @@ class BehaviourEditController(
     val formulaController = formulaStringController(
         initialData = data.formula,
         placeHolder = page.i18n("Predicate (e.g. count(1) > 2 && count(2) == 1)"),
-        isValid = { value -> if (value.isBlank()) null else validatePredicateFormula(value, context.grains.mapTo(mutableSetOf()) { it.id }) },
+        isValid = { value -> if (value.isBlank()) null else validatePredicateFormula(value, context.grains.mapTo(mutableSetOf()) { it.id }, context.variables) },
         onUpdate = { _, new, _ ->
             data = data.copy(formula = new)
         }
@@ -296,6 +296,16 @@ class BehaviourEditController(
             ),
             fullWidth = true, striped = true
         ),
+        SubTitle("Propriétés (lecture)"),
+        Table(
+            body = listOf(
+                helpLine("get(\"masse\", reactive(1))", "Valeur d'une propriété du réactif 1 (l'agent de la case) ; reactive(2..) = les voisines des lignes de réaction"),
+                helpLine("get(\"masse\", dx, dy)", "Valeur d'une propriété de la case au décalage (dx, dy), -1 à 1"),
+                helpLine("get(P, \"nom\")", "Valeur d'une variable globale déclarée dans l'onglet Variables ; le nom peut être nu : get(P, vitesse)"),
+                helpLine("Interdit ici", "product(n) et created(n) : ce sont des cibles d'écriture, elles n'existent que dans les actions ; les tests d'état Is* et GetBoundary* n'ont de sens que dans la condition d'un modificateur"),
+            ),
+            fullWidth = true, striped = true
+        ),
         SubTitle(page.i18n("Operators and functions")),
         Table(
             body = listOf(
@@ -318,6 +328,8 @@ class BehaviourEditController(
                 helpLine("v * 2, 2 * v, v + w, v - w", "Vector arithmetic: a vector multiplied by a number, added to or subtracted from a vector of the same size. v * w is refused: use dot or cross"),
                 helpLine("dot(a, b)", "Scalar product of two vectors: a1*b1 + a2*b2 (+ a3*b3), a number"),
                 helpLine("cross(a, b)", "Vector product of two three-component vectors: (a2*b3-a3*b2, a3*b1-a1*b3, a1*b2-a2*b1)"),
+                helpLine("m + n, m - n, m * n, m * v, v * m, m * 3, 3 * m", "Matrices : somme et différence de mêmes dimensions, produit matriciel, produit matrice×vecteur ou vecteur×matrice, scalaire dans les deux sens"),
+                helpLine("transpose(m), det(m), inverse(m)", "Transposée, déterminant et inverse d'une matrice ; abs(m) donne le déterminant"),
                 helpLine("+, add(a, b)", "Numbers: sum. As soon as a string is involved: concatenation — « a » + 1 gives « a1 », add(« a », 1) the same"),
                 helpLine("and(a, b), or(a, b), xor(a, b), not(a)", "Logical functions on booleans. The operators && and || exist, but not xor: xor(a, b) is the exclusive or"),
                 helpLine("subStr(text, start[, length]), extract(…)", "Extracts a substring. start is 1-based, as in R: subStr(\"abcdef\", 2, 3) gives « bcd »; without length, up to the end"),
@@ -367,7 +379,24 @@ class BehaviourEditController(
                 helpLine("SetField(id, dx, dy, value)", "Sets the value of field id at offset (dx, dy) to value (clamped between 0 and 1)"),
                 helpLine("AddField(id, dx, dy, delta)", "Adds delta to the value of field id at offset (dx, dy) (result clamped between 0 and 1)"),
                 helpLine("ClearField(id, dx, dy)", "Sets the value of field id at offset (dx, dy) to 0"),
-                // the meta-actions are not listed here: they belong to the simulation modifiers
+                // les méta-actions (Pause, RunNStep, formes, sélection) ne sont pas ici : elles
+                // appartiennent aux modificateurs de simulation
+            ),
+            fullWidth = true, striped = true
+        ),
+        p("Les tests d'état — IsActive, IsBehaviourActive, IsModifierActive, IsVisible, IsToricSelectionOn, IsOverwritingOn, GetBoundaryType, GetBoundaryValue — s'écrivent dans la condition d'un modificateur de simulation, jamais ici : l'analyseur les refuse dans une formule de comportement."),
+        SubTitle("Actions sur les propriétés"),
+        Table(
+            body = listOf(
+                helpLine("get(\"poids\", reactive(2))", "Lit le réactif 2 : get ne lit que des réactifs ; get(\"poids\", 1, 0) reste la forme par décalage"),
+                helpLine("set(\"poids\", product(1), 5)", "Écrit sur le produit 1 ; le produit 2 est celui de la première ligne de réaction"),
+                helpLine("set(P, \"nom\", valeur)", "Écrit une variable globale déclarée dans l'onglet Variables, dans son type déclaré ; un rembobinage rétablit la valeur initiale"),
+                helpLine("Propriétés matrice", "Une propriété de type matrix2/matrix3 se lit par get(\"nom\") et s'écrit par set(\"nom\", adresse, valeur) avec [[a, b], [c, d]] ou ((a, b), (c, d))"),
+                helpLine("created(1)", "Le premier agent créé par les Add de cette liste d'actions, dans l'ordre d'exécution"),
+                helpLine("copy(\"poids\", reactive(2), product(1))", "Le produit 1 reçoit la valeur du réactif 2"),
+                helpLine("transfer / add / sub", "Mêmes adresses : la valeur va toujours du réactif vers le produit"),
+                helpLine("copy(\"poids\", 1, 0, 0, 1)", "Mêmes opérations en décalages : de (1,0) vers (0,1)"),
+                helpLine("Écriture = produit, lecture = réactif", "écrire sur un réactif ou lire un produit est refusé, avec la forme attendue"),
             ),
             fullWidth = true, striped = true
         ),

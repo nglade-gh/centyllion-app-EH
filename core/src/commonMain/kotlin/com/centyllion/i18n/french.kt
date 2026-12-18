@@ -1395,6 +1395,16 @@ object French: Locale {
         "Écraser ? decides what happens over the agents already there: off, the paste only fills the empty cells of its target; on, the agents of the pattern replace the ones in place, cell by cell." -> "Écraser ? décide de ce qui arrive aux agents déjà présents : désactivé, le collage ne remplit que les cases vides de sa cible ; activé, les agents du motif remplacent ceux en place, case par case."
         "Torique ? decides at the borders: off, the cells that overflow the grid are lost; on, they fold on the opposite side. A stencil follows both switches, exactly like a manual paste." -> "Torique ? décide aux bords : désactivé, les cases qui débordent de la grille sont perdues ; activé, elles se replient du côté opposé. Un stencil suit les deux interrupteurs, exactement comme un collage manuel."
         "Press Run or Step in the run bar." -> "Appuyez sur Lecture ou Pas à pas dans la barre de simulation."
+        "Variables" -> "Variables"
+        "Add a variable" -> "Ajouter une variable"
+        "Global variables are read with get(P, \"name\") in predicates and actions, and written with set(P, \"name\", value) in actions and meta-actions." -> "Les variables globales se lisent avec get(P, \"nom\") dans les prédicats et les actions, et s'écrivent avec set(P, \"nom\", valeur) dans les actions et les méta-actions."
+        "A global variable has a name, a type and an initial value. The Variables tab is between Model and Settings; its value can be read everywhere in formulas with get(P, name) and changed during the run with set(P, name, value)." -> "Une variable globale a un nom, un type et une valeur initiale. L'onglet Variables se place entre Modèle et Paramètres ; sa valeur se lit partout dans les formules avec get(P, nom) et se modifie pendant la course avec set(P, nom, valeur)."
+        "A variable has no name" -> "Une variable n'a pas de nom"
+        "The variable '%0' is declared twice" -> "La variable '%0' est déclarée deux fois"
+        "The variable name '%0' is invalid: a letter or _ first, then letters, digits or _, no space" -> "Le nom de variable '%0' est invalide : une lettre ou _ d'abord, puis des lettres, des chiffres ou _, sans espace"
+        "Variable '%0': %1" -> "Variable '%0' : %1"
+        "A name starts with a letter or _, then letters, digits or _: no space, no other character" -> "Un nom commence par une lettre ou _, puis des lettres, des chiffres ou _ : sans espace ni autre caractère"
+
         else -> null
     }
 }

@@ -94,7 +94,7 @@ class NetbioDynEvaluator(
         }
 
     /** Names of variables provided by this evaluator (in addition to [variables]) */
-    private val dynamicVariables = setOf("step", "x", "y", "z", "current", "B", "M", "E")
+    private val dynamicVariables = setOf("step", "x", "y", "z", "current", "P", "B", "M", "E")
 
     /** Codes en lettres des tests d'état et des parois (type, côté). */
     private val codeLetters = setOf("B", "M", "E", "F", "S", "G", "X", "L", "R", "U", "D", "N", "T")
@@ -102,6 +102,13 @@ class NetbioDynEvaluator(
     /** Noms d'adresses : `reactive(n)`, `product(n)`, `created(n)` — utilisables seulement
      *  comme argument d'une opération de propriété. */
     private val addressFunctions = setOf("reactive", "product", "created", "r", "p", "c")
+
+    /**
+     * Déclarations des variables globales du modèle, utilisées pour valider une formule et
+     * pour connaître le type d'une variable lue par `get(P, "nom")` avant l'exécution.
+     * En cours de simulation, les valeurs viennent du [Simulator] lui-même.
+     */
+    var globalVariableDefinitions: Map<String, GlobalVariable> = emptyMap()
 
     override fun hasFunction(name: String): Boolean =
         stateTestFunctions.contains(name) || dynamicFunctions.contains(name) ||
@@ -124,9 +131,12 @@ class NetbioDynEvaluator(
         "y" -> y
         "z" -> z
         "current" -> current
+        "P" -> throw EvaluationException(
+            "P is only a namespace: write get(P, \"name\") to read a global variable"
+        )
         // type codes of the activation state tests and meta-actions: B behaviour, M modifier,
-        // E execution block, F field. They are numbers so that IsActive(id, B) is an ordinary
-        // call.
+        // E execution block, F field, S sensor, G geometry, X export. They are numbers so that
+        // IsActive(B, 2) is an ordinary call.
         "B" -> ActivationTarget.Behaviour.numericCode.v
         "M" -> ActivationTarget.Modifier.numericCode.v
         "E" -> ActivationTarget.Block.numericCode.v
@@ -160,6 +170,8 @@ class NetbioDynEvaluator(
         node is FunctionCall && node.name.content == "GetBoundaryType" -> getBoundaryType(node)
         node is FunctionCall && node.name.content == "GetBoundaryValue" -> getBoundaryValue(node)
         // get("poids", reactive(2)) : l'adresse déclarative, lue ici et non comme une fonction
+        node is FunctionCall && node.name.content == "get" && node.arguments.size == 2 &&
+            isGlobalGet(node) -> getGlobalVariable(node)
         node is FunctionCall && node.name.content == "get" && node.arguments.size == 2 &&
             node.arguments[1] is FunctionCall -> getWithAddress(node)
         else -> super.evaluate(node)
@@ -700,6 +712,7 @@ class NetbioDynEvaluator(
             // une propriété vectorielle rend un vecteur, sur lequel dot, cross et le
             // produit par un scalaire s'appliquent
             is PropertyValue.Vector -> VectorValue(value.components.map { it.toFloat() })
+            is PropertyValue.Matrix -> MatrixValue(value.rows, value.cols, value.components.map { it.toFloat() })
         }
     }
 
@@ -758,6 +771,38 @@ class NetbioDynEvaluator(
             "$name expects the type first — B (behaviour), M (modifier), E (execution block), F (field), S (sensor), G (geometry) or X (export) — " +
                 "then the identifier, for instance $name(B, 2); got the number ${value.int} as its type"
         )
+    }
+    /** `get(P, "nom")` ou `get(P, nom)` : nom de la variable globale désignée. */
+    private fun isGlobalGet(node: FunctionCall): Boolean {
+        val first = node.arguments.firstOrNull() as? VariableCall ?: return false
+        return first.name.content == "P"
+    }
+
+    private fun globalGetName(node: FunctionCall): String {
+        val second = node.arguments.getOrNull(1) ?: throw EvaluationException(
+            "get(P, name) expects a variable name, get(P, \"vitesse\")"
+        )
+        return when (second) {
+            is StringLiteral -> second.value.value
+            is VariableCall -> second.name.content
+            else -> throw EvaluationException(
+                "get(P, name) expects a variable name string, get(P, \"vitesse\")"
+            )
+        }
+    }
+
+    /**
+     * `get(P, "nom")` : valeur courante d'une variable globale. Pendant l'exécution, la valeur
+     * vient du [Simulator] (elle change avec `set(P, …)` et revient au rembobinage) ; pendant la
+     * validation, c'est la valeur initiale déclarée dans le modèle.
+     */
+    private fun getGlobalVariable(node: FunctionCall): Value {
+        val name = globalGetName(node)
+        val declared = simulator?.model?.variableForName(name)
+            ?: globalVariableDefinitions[name]
+            ?: throw EvaluationException("Unknown global variable '$name': declare it in Variables")
+        simulator?.globalVariableValue(name)?.let { return it }
+        return declared.initialValue?.toExpressionValue() ?: Value.Zero
     }
 
     /**
@@ -939,6 +984,29 @@ fun Expression.ageError(spatialAgeAllowed: Boolean = false): String? {
     }
     for (child in children) {
         if (child is Expression) child.ageError(spatialAgeAllowed)?.let { return it }
+    }
+    return null
+}
+
+/**
+ * Refuse `get("poids", reactive(n))` et `age(n)` là où il n'y a pas de réactif : condition d'un
+ * modificateur, formule de champ. Le deuxième argument de `get` à deux arguments désigne toujours
+ * un réactif (un entier nu ou `reactive(n)`) ; à trois arguments, ce sont deux décalages.
+ */
+fun Expression.reactiveAccessError(context: String): String? {
+    if (this is FunctionCall) when (name.content) {
+        "get" -> {
+            val global = arguments.size == 2 &&
+                (arguments[0] as? com.centyllion.expression.VariableCall)?.name?.content == "P"
+            if (!global && arguments.size == 2) return "get(…, reactive(n)) lit le réactif d'un " +
+                "comportement : il n'y en a pas dans $context — écrivez get(\"poids\", dx, dy) ou " +
+                "get(\"poids\", x, y)"
+        }
+        "age" -> if (arguments.size == 1) return "age(n) lit le réactif d'un comportement : il " +
+            "n'y en a pas dans $context — écrivez ageAt(x, y)"
+    }
+    for (child in children) {
+        if (child is Expression) child.reactiveAccessError(context)?.let { return it }
     }
     return null
 }
@@ -1133,11 +1201,15 @@ fun validateFormula(
     formula: String,
     allowStateTests: Boolean = false,
     grainIds: Set<Int>? = null,
-    spatialAgeAllowed: Boolean = false
+    spatialAgeAllowed: Boolean = false,
+    variables: List<GlobalVariable> = emptyList()
 ): String? {
     // the state tests are evaluable during the check: the context rule is applied below, with a
     // message that names the function instead of a generic "function doesn't exist"
-    val evaluator = createEvaluator().also { it.stateTestsAllowed = true }
+    val evaluator = createEvaluator().also {
+        it.stateTestsAllowed = true
+        it.globalVariableDefinitions = variables.associateBy { variable -> variable.name }
+    }
     return try {
         val parsed = formula.parseExpression()
         // onAgent takes one argument or three, and its offsets are limited to [-1, 1]: the
@@ -1171,27 +1243,11 @@ fun validateFormula(
  * cell, and a modifier runs once per step, outside any cell — the counts are not filled, so the
  * test would answer false without any sign of it.
  */
-/**
- * Refuse `get(…, reactive(n))` et `age(n)` là où il n'y a pas de réactif : condition d'un
- * modificateur, formule de champ. Le deuxième argument de `get` à deux arguments désigne toujours
- * un réactif (un entier nu ou `reactive(n)`) ; à trois arguments, ce sont deux décalages.
- */
-fun Expression.reactiveAccessError(context: String): String? {
-    if (this is FunctionCall) when (name.content) {
-        "get" -> if (arguments.size == 2) return "get(…, reactive(n)) lit le réactif d'un " +
-            "comportement : il n'y en a pas dans $context — écrivez get(\"poids\", dx, dy) ou " +
-            "get(\"poids\", x, y)"
-        "age" -> if (arguments.size == 1) return "age(n) lit le réactif d'un comportement : il " +
-            "n'y en a pas dans $context — écrivez ageAt(x, y)"
-    }
-    for (child in children) {
-        if (child is Expression) child.reactiveAccessError(context)?.let { return it }
-    }
-    return null
-}
-
-fun validateModifierCondition(formula: String): String? {
-    // les fonctions qui décrivent le voisinage d'une case n'ont pas de sens sans case
+fun validateModifierCondition(formula: String, variables: List<GlobalVariable> = emptyList()): String? {
+    // le nom est d'abord lu dans l'arbre ; à défaut (formule qui ne s'analyse pas encore), un
+    // simple repère textuel suffit à refuser, avec le même message
+    // les fonctions qui décrivent le voisinage d'une case : les quatre prédicats d'ensemble,
+    // countEmpty() et onAgent() ; aucune n'a de sens hors d'une case
     val cellScoped = neighbourSetFunctions + setOf("countEmpty", "onAgent")
     val neighbourSetName = formula.neighbourSetUsedName()
         ?: cellScoped.firstOrNull { Regex("\\b" + it + "\\s*\\(").containsMatchIn(formula) }
@@ -1200,7 +1256,7 @@ fun validateModifierCondition(formula: String): String? {
     }
     runCatching { formula.parseExpression() }
         .getOrNull()?.reactiveAccessError("la condition d'un modificateur")?.let { return it }
-    return validateFormula(formula, allowStateTests = true)
+    return validateFormula(formula, allowStateTests = true, variables = variables)
 }
 
 
@@ -1212,13 +1268,17 @@ fun validateModifierCondition(formula: String): String? {
  * they read the simulation as a whole and belong to the condition of a modifier.
  * Returns an error message, or null when valid.
  */
-fun validatePredicateFormula(formula: String, grainIds: Set<Int>? = null): String? {
+fun validatePredicateFormula(
+    formula: String,
+    grainIds: Set<Int>? = null,
+    variables: List<GlobalVariable> = emptyList()
+): String? {
     // explicit message: a state test here is a mistake, not an unknown function
     formula.stateTestUsedName()?.let { return misplacedStateTest(it, "the condition of a behaviour") }
-    val error = validateFormula(formula, grainIds = grainIds, spatialAgeAllowed = true)
+    val error = validateFormula(formula, grainIds = grainIds, spatialAgeAllowed = true, variables = variables)
     if (error != null) return error
     return try {
-        if (formula.parseExpression().inferType() != ExprType.Boolean) {
+        if (formula.parseExpression().inferType(variables.expressionTypes()) != ExprType.Boolean) {
             "Formula must be a logical predicate returning true or false (e.g. count(0) >= 3 && step > 10)"
         } else null
     } catch (e: Exception) {
@@ -1238,7 +1298,11 @@ fun validatePredicateFormula(formula: String, grainIds: Set<Int>? = null): Strin
  *
  * Returns an error message, or null when valid.
  */
-fun validateBoundaryPredicate(formula: String, grainIds: Set<Int>? = null): String? {
+fun validateBoundaryPredicate(
+    formula: String,
+    grainIds: Set<Int>? = null,
+    variables: List<GlobalVariable> = emptyList()
+): String? {
     formula.stateTestUsedName()?.let {
         return misplacedStateTest(it, "the predicate of a boundary condition")
     }
@@ -1254,10 +1318,10 @@ fun validateBoundaryPredicate(formula: String, grainIds: Set<Int>? = null): Stri
             }
         }
     }
-    val error = validateFormula(formula, grainIds = grainIds)
+    val error = validateFormula(formula, grainIds = grainIds, variables = variables)
     if (error != null) return error
     return try {
-        if (formula.parseExpression().inferType() != ExprType.Boolean) {
+        if (formula.parseExpression().inferType(variables.expressionTypes()) != ExprType.Boolean) {
             "Formula must be a logical predicate returning true or false (e.g. get(\"mass\") < 20 && get(\"age\") > 10)"
         } else null
     } catch (e: Exception) {
@@ -1270,15 +1334,15 @@ fun validateBoundaryPredicate(formula: String, grainIds: Set<Int>? = null): Stri
  * and variables, and evaluate to a number.
  * Returns an error message, or null when valid.
  */
-fun validateNumericFormula(formula: String, grainIds: Set<Int>? = null): String? {
+fun validateNumericFormula(formula: String, grainIds: Set<Int>? = null, variables: List<GlobalVariable> = emptyList()): String? {
     formula.stateTestUsedName()?.let { return misplacedStateTest(it, "the formula of a field") }
     if (formula.parseExpression().containsFunctionCall("rand")) return RANDOM_IN_FIELD
     runCatching { formula.parseExpression() }
         .getOrNull()?.reactiveAccessError("une formule de champ")?.let { return it }
-    val error = validateFormula(formula, grainIds = grainIds)
+    val error = validateFormula(formula, grainIds = grainIds, variables = variables)
     if (error != null) return error
     return try {
-        if (formula.parseExpression().inferType() != ExprType.Number) {
+        if (formula.parseExpression().inferType(variables.expressionTypes()) != ExprType.Number) {
             "Formula must return a number (e.g. current * 0.9)"
         } else null
     } catch (e: Exception) {
@@ -1292,16 +1356,22 @@ fun validateNumericFormula(formula: String, grainIds: Set<Int>? = null): String?
  * `population(id)` / `totalAgents()` existent. Les fonctions qui lisent le voisinage d'une case
  * (`countEmpty`, `onAgent`, prédicats d'ensemble) et `get(...)`/`age(n)` sont refusées.
  */
-private fun validateExportExpression(formula: String, expected: ExprType): String? {
+private fun validateExportExpression(
+    formula: String,
+    expected: ExprType,
+    variables: List<GlobalVariable> = emptyList()
+): String? {
     if (formula.isBlank()) return "The formula is empty"
     val parsed = runCatching { formula.parseExpression() }.getOrNull() ?: run {
         return runCatching { formula.parseExpression() }.exceptionOrNull()?.message
     }
     parsed.reactiveAccessError("une formule d'export")?.let { return it }
-    val refused = listOf("get", "age", "countEmpty", "onAgent") + neighbourSetFunctions
+    if (parsed.containsCellGet()) {
+        return "get(…) reads the cell of a behaviour: an export has no current cell; use measure(…), agent(x, y) or get(P, \"name\") for a global variable"
+    }
+    val refused = listOf("age", "countEmpty", "onAgent") + neighbourSetFunctions
     refused.firstOrNull { parsed.containsFunctionCall(it) }?.let { name ->
         return when (name) {
-            "get" -> "get(...) reads the cell of a behaviour: an export has no current cell; use measure(...), agent(x, y) or ageAt(x, y)"
             "age" -> "age(n) reads the reactives of a behaviour: use ageAt(x, y) in an export"
             else -> "$name() reads the neighbourhood of a cell: it is refused in an export"
         }
@@ -1309,11 +1379,12 @@ private fun validateExportExpression(formula: String, expected: ExprType): Strin
     val evaluator = createEvaluator().also {
         it.stateTestsAllowed = true
         it.exportContextAllowed = true
+        it.globalVariableDefinitions = variables.associateBy { variable -> variable.name }
     }
     val errors = evaluator.check(parsed)
     if (errors.isNotEmpty()) return errors.first().message
     val inferred = try {
-        parsed.inferType()
+        parsed.inferType(variables.expressionTypes())
     } catch (e: Exception) {
         return e.message
     }
@@ -1334,6 +1405,16 @@ private fun validateExportExpression(formula: String, expected: ExprType): Strin
     return null
 }
 
+/** Vrai si l'expression contient un `get(...)` de propriété de case, et non `get(P, …)`. */
+private fun Expression.containsCellGet(): Boolean {
+    if (this is FunctionCall && name.content == "get") {
+        val global = arguments.size == 2 &&
+            (arguments[0] as? com.centyllion.expression.VariableCall)?.name?.content == "P"
+        if (!global) return true
+    }
+    return children.filterIsInstance<Expression>().any { it.containsCellGet() }
+}
+
 /** Valide la formule d'une colonne d'export : syntaxe, contexte et type déclaré. */
 fun validateExportFormula(formula: String, type: ExportColumnType, model: GrainModel? = null): String? {
     val expected = when (type) {
@@ -1341,12 +1422,12 @@ fun validateExportFormula(formula: String, type: ExportColumnType, model: GrainM
         ExportColumnType.BOOLEAN -> ExprType.Boolean
         ExportColumnType.STRING -> ExprType.String
     }
-    return validateExportExpression(formula, expected)
+    return validateExportExpression(formula, expected, model?.variables ?: emptyList())
 }
 
 /** Valide le prédicat global d'un export : booléen, dans le contexte d'export. */
-fun validateExportPredicate(formula: String): String? =
-    validateExportExpression(formula, ExprType.Boolean)
+fun validateExportPredicate(formula: String, model: GrainModel? = null): String? =
+    validateExportExpression(formula, ExprType.Boolean, model?.variables ?: emptyList())
 
 object SimpleFieldEvaluator : FieldEvaluator {
     override fun evaluateField(/*step: Int, position: Position, */current: Float): Float = current

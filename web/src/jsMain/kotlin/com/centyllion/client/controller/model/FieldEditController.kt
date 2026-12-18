@@ -101,7 +101,7 @@ class FieldEditController (
     val formulaController = formulaStringController(
         initialData = data.formula,
         placeHolder = page.i18n("Formula"),
-        isValid = { validateNumericFormula(it, context.grains.mapTo(mutableSetOf()) { grain -> grain.id }) },
+        isValid = { validateNumericFormula(it, context.grains.mapTo(mutableSetOf()) { grain -> grain.id }, context.variables) },
         onUpdate =  { _, new, _ ->
             data = data.copy(formula = new)
         }
@@ -141,6 +141,7 @@ class FieldEditController (
         helpLine("hasOnly({ids})", "True when no agent type other than the listed ones is present among the eight neighbours: the listed ones may be absent or present"),
         helpLine("hasExactly({ids})", "True when the eight neighbours hold exactly the listed agent types, neither more nor fewer"),
         helpLine("{0,1,3}", "Agent type list, e.g. {0,1,3}: accepted only as the argument of the four set predicates. The empty list {} is refused and so is an unknown id. At most 30 types (ids 0 to 29)."),
+
     )
 
     val propertyActionsTable = Table(
