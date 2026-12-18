@@ -225,7 +225,7 @@ class ExecutionBlockTest {
         // could not show it. It joins the last block, where it ran before the blocks existed.
         val base = dendriteModel()
         val modifier = SimulationModifier(
-            name = "Translation", id = 0, formula = "step == 3", actions = "Erase(0)"
+            name = "Translation", id = 0, formula = "step == 3", actions = "EraseAgent(world, 0)"
         )
         val model = base.copy(
             modifiers = listOf(modifier),
