@@ -2911,12 +2911,12 @@ class Simulator(
     /** Cases vides du voisinage (8 directions) visibles selon les parois du comportement. */
     private fun nearbyTargets(behaviour: Behaviour, index: Int, empty: (Int) -> Boolean): MutableList<Int> {
         val targets = ArrayList<Int>(8)
+        val walls = boundaryOf(behaviour)
         for (dx in -1..1) for (dy in -1..1) {
             if (dx == 0 && dy == 0) continue
             // Cas torique par défaut : pas de test de paroi par pas ; une paroi fermée
             // filtre les voisins au-delà d'elle comme le reste du comportement.
-            val target = if (boundaryOf(behaviour).isToric) offsetIndex(index, dx, dy)
-            else offsetIndexFor(behaviour, index, dx, dy) ?: continue
+            val target = if (walls.isToric) offsetIndex(index, dx, dy) else offsetIndexFor(behaviour, index, dx, dy) ?: continue
             if (empty(target) && target !in targets) targets.add(target)
         }
         return targets
