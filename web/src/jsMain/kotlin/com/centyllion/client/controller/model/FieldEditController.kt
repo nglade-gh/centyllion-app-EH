@@ -130,12 +130,12 @@ class FieldEditController (
         helpLine("age(n)", "Age of a reactive: 1 is the main agent, 2 and more are the neighbours"),
         helpLine("ageAt(dx, dy)", "Age of the agent at that offset"),
         helpLine("countEmpty()", "Number of empty cells among the eight neighbours"),
-        helpLine("count(grainId)", "Number of neighbour agents with the given id (8 adjacent cells)"),
+        helpLine("count(agentId)", "Number of neighbour agents with the given id (8 adjacent cells)"),
         helpLine("field(id)", "Value of field id at the current cell"),
         helpLine("field(id, dx, dy)", "Value of field id at offset (dx, dy) from the current cell (e.g. 1, 0 = east neighbour)"),
         helpLine("agent(x, y)", "Agent id at position (x, y), -1 if none"),
-        helpLine("onAgent(id)", "True when at least one of the eight neighbours holds that grain (the cell itself is not counted)"),
-        helpLine("onAgent(id, dx, dy)", "True when the single cell at that offset holds that grain: dx and dy are -1, 0 or 1, (0, 0) being the cell itself"),
+        helpLine("onAgent(id)", "True when at least one of the eight neighbours holds that agent (the cell itself is not counted)"),
+        helpLine("onAgent(id, dx, dy)", "True when the single cell at that offset holds that agent: dx and dy are -1, 0 or 1, (0, 0) being the cell itself"),
         helpLine("hasAnyOf({ids})", "True when at least one of the listed agent types is present among the eight neighbours (the cell itself is not counted)"),
         helpLine("hasAllOf({ids})", "True when all the listed agent types are present among the eight neighbours (the cell itself is not counted)"),
         helpLine("hasOnly({ids})", "True when no agent type other than the listed ones is present among the eight neighbours: the listed ones may be absent or present"),
@@ -180,8 +180,8 @@ class FieldEditController (
     val functionsTable = Table(body = helpBody(), fullWidth = true, striped = true)
 
     val help = Section(
-        p("Autorise dans une formule de champ : step, x, y, current, count(grainId), count({ids}), field(id), field(id, dx, dy), agent(x, y), ageAt(x, y), onAgent et les quatre predicats d'ensemble, les operateurs et fonctions mathematiques."),
-        p("Interdit ici : get(\"masse\", reactive(n)) et age(n) — il n'y a pas d'agent, donc pas de reactif ; les tests d'etat Is* et GetBoundary* — reserves a la condition d'un modificateur."),
+        p("Autorisé dans une formule de champ : step, x, y, current, count(agentId), count({ids}), field(id), field(id, dx, dy), agent(x, y), ageAt(x, y), onAgent et les quatre prédicats d'ensemble, les opérateurs et fonctions mathématiques."),
+        p("Interdit ici : get(\"masse\", reactive(n)) et age(n) — il n'y a pas d'agent, donc pas de réactif ; les tests d'état Is* et GetBoundary* — réservés à la condition d'un modificateur."),
         SubTitle(page.i18n("Properties and their actions")),
         propertyActionsTable,
         SubTitle(page.i18n("Meta-actions (simulation modifiers)")),
