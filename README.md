@@ -578,6 +578,30 @@ chaque champ possède une **case à cocher** (cochée par défaut) à gauche de 
   (desktop et web) ;
 - la visibilité est session-only (non persistée dans le modèle).
 
+### 4.7bis Infobulle, FPS réels et mode Rendu
+
+**Infobulle.** `SimulatorViewController` mémorise la case et la position du pointeur
+(`tooltipCell`, `tooltipClientX/Y`) ; `pointermove` les enregistre et `refreshTooltip()`
+reconstruit le texte, rappelé par `render()` après chaque peinture : les valeurs sous le pointeur
+se mettent à jour à chaque pas sans mouvement de souris. La cellule est oubliée au `pointerleave`,
+au début d'une sélection et pendant un panoramique.
+
+**FPS réels.** `actualFpsLabel` (« Réel : … fps ») est ajouté à côté de la cible `fpsLabel` dans
+la barre de lecture. `SimulationRunController` conserve les heures des pas dans une fenêtre
+glissante de 1,2 s, calcule `(n − 1) / (t_last − t_first)` et rafraîchit toutes les 250 ms ;
+`—` à l'arrêt, `0` pendant une pause minutée. La case **Actual FPS** (`FPS réels`) vit dans
+`SimulationSettingsController.environmentPage`, à côté de **Grid**, et masque la pastille
+(`setActualFpsVisible`) ; elle est cochée par défaut.
+
+**Mode Rendu.** L'interrupteur `Render` de `SimulationRunController.displayBar` active
+`SimulatorViewController.renderMode` et débloque `renderPaletteSelect` (palette choisie). Le noyau
+porte `FieldPalette` (Viridis, Magma, Inferno, Greyscale) et `normalizeFieldValue` dans
+`core/.../model/fieldPalettes.kt`. En mode Rendu, `fieldLayer` calcule le minimum et le maximum
+finis du champ courant, normalise chaque case, lit la table de palette (256 entrées) et peint la
+couche à l'opacité du champ ; le mode normal garde la couleur unique et la rampe d'alpha. Réglage
+de vue non sérialisé, il ne modifie ni les valeurs ni le fichier et s'applique aussi aux captures.
+Tests noyau : `FieldPaletteTest`.
+
 ### 4.8 Exemples complets
 
 **Prédation** (Agent_A mangé par Agent_B voisin) :

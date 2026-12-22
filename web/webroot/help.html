@@ -759,6 +759,16 @@ Actions           : Remove(0,0,0), Remove(1,-1,0), AddProduct(0,0,0)</code></pre
   </p>
 </section>
 
+  <h3>Affichage normalisé : le mode Rendu</h3>
+  <p>
+    L'interrupteur <b>Rendu</b> de la barre d'affichage normalise chaque champ visible entre son
+    <b>minimum</b> et son <b>maximum</b> courants et projette les valeurs sur la palette choisie
+    dans la liste voisine : Viridis (défaut), Magma, Inferno ou Greyscale. Les faibles variations
+    (taches de Turing, par exemple) deviennent lisibles. Un champ constant reste à la couleur basse
+    de la palette ; l'<b>Opacité</b> du champ et la visibilité dans l'explorateur s'appliquent
+    comme d'habitude. Le mode ne change ni les valeurs ni le fichier <code>.nbd2</code> et
+    s'applique aussi aux captures ; le sélecteur de palette n'est actif que si Rendu est coché.
+  </p>
 <section id="simulation">
   <h2>3. La simulation</h2>
   <p>
@@ -779,7 +789,16 @@ Actions           : Remove(0,0,0), Remove(1,-1,0), AddProduct(0,0,0)</code></pre
     <b>position</b> de la case, <code>(x, y)</code> ; l'<b>identifiant de l'agent</b> qui
     l'occupe, <code>Agent : 3</code>, ou <b>Aucun agent</b> si la case est vide ; et la
     <b>valeur de chaque champ</b> en ce point. L'affichage se règle par le commutateur
-    <b>Info valeurs</b> de l'onglet <b>Paramètres</b>.
+    <b>Info valeurs</b> de l'onglet <b>Paramètres</b> (onglet <b>Environnement</b>). L'infobulle
+    se rafraîchit à chaque pas même si la souris ne bouge pas, et disparaît hors de la grille,
+    pendant une sélection ou un panoramique.
+  </p>
+  <p>
+    À droite du réglage <b>fps</b> visé, la pastille <b>Réel : … fps</b> indique la cadence
+    <strong>réellement mesurée</strong> des pas de simulation sur la dernière seconde ; elle
+    affiche <code>—</code> à l'arrêt et <code>0</code> pendant une pause minutée. La case
+    <b>FPS réels</b> de l'onglet <b>Paramètres</b> → <b>Environnement</b>, à côté du réglage de la
+    grille, la masque ou la réaffiche (affichée par défaut).
   </p>
 </section>
 
