@@ -37,6 +37,7 @@ class EditSelectionTutorial(
     override fun prepare() {
         page.modelController.editionTabPages.selectedPage = page.modelController.simulationItem
         view.selectedGrain = page.model.model.grains.firstOrNull()
+        page.simulationController.showEditingMode()
         view.flushClipboard()
         view.clearSelection()
         view.toricPaste = false
