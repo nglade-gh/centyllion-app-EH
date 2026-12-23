@@ -600,10 +600,11 @@ glissante de 1,2 s, calcule `(n − 1) / (t_last − t_first)` et rafraîchit to
 `SimulationSettingsController.environmentPage`, à côté de **Grid**, et masque la pastille
 (`setActualFpsVisible`) ; elle est cochée par défaut.
 
-**Barre de simulation.** Sous le titre vert **Simulation**, une liste déroulante magenta choisit
-le mode affiché : **Execution** (`Exécution`), **Features** (`Caractéristiques`) ou **Rendering**
-(`Rendu`), **Execution** par défaut. À sa droite, sur une seule ligne et sur toute la largeur
-restante, s'affiche la petite fenêtre du mode choisi : **Execution** regroupe rewind, run, un pas,
+**Barre de simulation.** Sous le titre vert **Simulation**, un cadre rose entoure une liste
+déroulante magenta et la fenêtre active : la liste choisit le mode affiché, **Execution**
+(`Exécution`), **Features** (`Caractéristiques`) ou **Rendering** (`Rendu`), **Execution** par
+défaut. À sa droite, sur une seule ligne et sur toute la largeur restante, s'affiche la petite
+fenêtre du mode choisi : **Execution** regroupe rewind, run, un pas,
 pause, plan de mise à jour, itération, curseur de fps, cible `fps` et cadence mesurée
 (`fps : …`) ; **Features** regroupe Propriété (avec encodage et « Display others »), Masque et
 Géométrie ; **Rendering** regroupe l'interrupteur `Render` et sa palette, les loupes − / +, le
