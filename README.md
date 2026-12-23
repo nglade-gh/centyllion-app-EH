@@ -593,14 +593,18 @@ glissante de 1,2 s, calcule `(n − 1) / (t_last − t_first)` et rafraîchit to
 `SimulationSettingsController.environmentPage`, à côté de **Grid**, et masque la pastille
 (`setActualFpsVisible`) ; elle est cochée par défaut.
 
-**Mode Rendu.** L'interrupteur `Render` de `SimulationRunController.displayBar` active
-`SimulatorViewController.renderMode` et débloque `renderPaletteSelect` (palette choisie). Le noyau
+**Mode Rendu.** L'interrupteur `Render` et son sélecteur de palette sont dans la ligne du haut
+(`runBar`), à droite du groupe fps et de la cadence mesurée ; ils activent
+`SimulatorViewController.renderMode` et `renderPalette`. Le noyau
 porte `FieldPalette` (Viridis, Magma, Inferno, Greyscale) et `normalizeFieldValue` dans
 `core/.../model/fieldPalettes.kt`. En mode Rendu, `fieldLayer` calcule le minimum et le maximum
 finis du champ courant, normalise chaque case, lit la table de palette (256 entrées) et peint la
 couche à l'opacité du champ ; le mode normal garde la couleur unique et la rampe d'alpha. Réglage
-de vue non sérialisé, il ne modifie ni les valeurs ni le fichier et s'applique aussi aux captures.
-Tests noyau : `FieldPaletteTest`.
+de vue : il ne modifie ni les valeurs ni le fichier et s'applique aussi aux captures. Défauts
+d'affichage dans `SimulationSettings` (`displayProperty`, `displayOthers`, `renderMode`,
+`renderPalette`), appliqués par `SimulationRunController.applyDisplayDefaults` à l'ouverture ;
+une propriété absente du modèle chargé est écartée et la liste revient à `None`. Tests noyau :
+`FieldPaletteTest`.
 
 ### 4.8 Exemples complets
 

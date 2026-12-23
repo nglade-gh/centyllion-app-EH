@@ -25,6 +25,7 @@ import com.centyllion.model.PARALLEL_UPDATE_PLAN
 import com.centyllion.model.SEQUENTIAL_UPDATE_PLAN
 import com.centyllion.model.Simulation
 import com.centyllion.model.SimulationLoop
+import com.centyllion.model.SimulationSettings
 import com.centyllion.model.Simulator
 import com.centyllion.model.exportCsv
 import com.centyllion.model.formatPauseSeconds
@@ -50,6 +51,12 @@ class SimulationRunController(
             currentSimulator = Simulator(context, new, page.appContext.locale)
             loop = SimulationLoop(currentSimulator)
             simulationViewController.data = currentSimulator
+            if (old.settings.displayProperty != new.settings.displayProperty ||
+                old.settings.displayOthers != new.settings.displayOthers ||
+                old.settings.renderMode != new.settings.renderMode ||
+                old.settings.renderPalette != new.settings.renderPalette) {
+                applyDisplayDefaults(new.settings)
+            }
             running = false
             onUpdate(old, new, this@SimulationRunController)
             refresh()
@@ -62,6 +69,7 @@ class SimulationRunController(
             currentSimulator = Simulator(new, data, page.appContext.locale)
             loop = SimulationLoop(currentSimulator)
             simulationViewController.data = currentSimulator
+            applyDisplayDefaults(data.settings)
             running = false
             refresh()
         }
@@ -275,6 +283,25 @@ class SimulationRunController(
         if (textual) chooseDisplayEncoding(NumericEncoding.Length)
     }
 
+    /**
+     * Applies the display defaults carried by [settings]. A missing property (typically from
+     * the previous model) is dropped so the dropdown falls back to None.
+     */
+    private fun applyDisplayDefaults(settings: SimulationSettings) {
+        val property = settings.displayProperty?.takeIf { it in displayProperties() }
+        chooseDisplayProperty(property)
+        val others = property != null && settings.displayOthers
+        displayOthersSwitch.checked = others
+        simulationViewController.displayOthers = others
+        val palette = FieldPalette.fromLabel(settings.renderPalette)
+        simulationViewController.renderPalette = palette
+        simulationViewController.renderMode = settings.renderMode
+        renderSwitch.checked = settings.renderMode
+        renderPaletteSelect.selectedIndex = FieldPalette.entries.indexOf(palette)
+        renderPaletteSelect.disabled = !settings.renderMode
+        simulationViewController.render()
+    }
+
     /** Libellé de l'encodage courant : c'est le texte affiché dans la liste. */
     private fun encodingLabel(encoding: NumericEncoding): String = page.i18n(
         when (encoding) {
@@ -470,7 +497,7 @@ class SimulationRunController(
         root.style.borderRadius = "4px"
         root.style.padding = "0.15rem 0.5rem"
         root.style.backgroundColor = "rgba(0, 0, 0, 0.03)"
-        root.style.marginLeft = "1rem"
+        root.style.marginLeft = "1.4rem"
         root.style.marginBottom = "0"
     }
 
@@ -479,7 +506,6 @@ class SimulationRunController(
         left = listOf(
             saturationField,
             displayOthersField,
-            renderField,
             maskField,
             geometryField
         ),
@@ -504,7 +530,8 @@ class SimulationRunController(
             BField(Control(fpsSlider), Control(fpsLabel), actualFpsControl, grouped = true).apply {
                 root.style.marginLeft = "1.4rem"
                 root.style.marginBottom = "0"
-            }
+            },
+            renderField
         ),
         right = listOf(
             BField(Control(resetOrbitButton), Control(fullscreenButton), grouped = true)
@@ -566,6 +593,7 @@ class SimulationRunController(
         }
         actualFpsLabel.withTooltip(page.i18n("Measured simulation steps per second over the last second"))
         renderSwitch.withTooltip(page.i18n("Normalized field rendering using the selected palette"))
+        applyDisplayDefaults(data.settings)
     }
 
     fun setFpsColor(slowed: Boolean) {

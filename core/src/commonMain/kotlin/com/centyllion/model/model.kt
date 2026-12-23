@@ -2015,6 +2015,14 @@ data class SimulationSettings(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val customWidth: Int = 0,
     /** Custom height, in cells (0 when the square preset is used). */
     @EncodeDefault(EncodeDefault.Mode.NEVER) val customHeight: Int = 0,
+    /** Default display property when the model is opened (null for none). */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val displayProperty: String? = null,
+    /** Default "Display others" state associated with [displayProperty]. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val displayOthers: Boolean = false,
+    /** Default normalized field rendering ("Render"). */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val renderMode: Boolean = false,
+    /** Default palette label of the normalized rendering (null = Viridis). */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val renderPalette: String? = null,
 ) {
     /** True when the grid uses the custom width and height instead of the square preset. */
     val isCustomSize: Boolean get() = customWidth > 0 && customHeight > 0

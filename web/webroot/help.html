@@ -761,13 +761,17 @@ Actions           : Remove(0,0,0), Remove(1,-1,0), AddProduct(0,0,0)</code></pre
 
   <h3>Affichage normalisé : le mode Rendu</h3>
   <p>
-    L'interrupteur <b>Rendu</b> de la barre d'affichage normalise chaque champ visible entre son
+    L'interrupteur <b>Rendu</b>, dans la ligne du haut à droite du réglage fps et de la cadence réelle, normalise chaque champ visible entre son
     <b>minimum</b> et son <b>maximum</b> courants et projette les valeurs sur la palette choisie
     dans la liste voisine : Viridis (défaut), Magma, Inferno ou Greyscale. Les faibles variations
     (taches de Turing, par exemple) deviennent lisibles. Un champ constant reste à la couleur basse
     de la palette ; l'<b>Opacité</b> du champ et la visibilité dans l'explorateur s'appliquent
     comme d'habitude. Le mode ne change ni les valeurs ni le fichier <code>.nbd2</code> et
     s'applique aussi aux captures ; le sélecteur de palette n'est actif que si Rendu est coché.
+    Un modèle peut porter des défauts d'affichage dans son fichier (<code>settings.displayProperty</code>,
+    <code>displayOthers</code>, <code>renderMode</code>, <code>renderPalette</code>), appliqués à
+    l'ouverture ; une propriété absente du modèle chargé est ignorée et la liste revient à
+    <b>None</b>.
   </p>
 <section id="simulation">
   <h2>3. La simulation</h2>
