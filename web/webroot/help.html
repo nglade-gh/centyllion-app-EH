@@ -768,10 +768,13 @@ Actions           : Remove(0,0,0), Remove(1,-1,0), AddProduct(0,0,0)</code></pre
     de la palette ; l'<b>Opacité</b> du champ et la visibilité dans l'explorateur s'appliquent
     comme d'habitude. Le mode ne change ni les valeurs ni le fichier <code>.nbd2</code> et
     s'applique aussi aux captures ; le sélecteur de palette n'est actif que si Rendu est coché.
-    Un modèle peut porter des défauts d'affichage dans son fichier (<code>settings.displayProperty</code>,
-    <code>displayOthers</code>, <code>renderMode</code>, <code>renderPalette</code>), appliqués à
-    l'ouverture ; une propriété absente du modèle chargé est ignorée et la liste revient à
-    <b>None</b>.
+    En mode Rendu, l'interrupteur <b>Display agents</b> (<b>Afficher les agents</b>) dessine les
+    agents en surimpression des champs normalisés (activé par défaut). Un modèle peut porter des
+    défauts d'affichage dans son fichier (<code>settings.displayProperty</code>,
+    <code>displayOthers</code>, <code>renderMode</code>, <code>renderPalette</code>,
+    <code>renderAgents</code>), appliqués à l'ouverture ; une propriété absente du modèle chargé
+    est ignorée et la liste revient à <b>None</b>. La fenêtre rose des modes a une hauteur fixe
+    (celle du mode Édition) pour que la grille ne saute pas quand on change de mode.
   </p>
 <section id="simulation">
   <h2>3. La simulation</h2>

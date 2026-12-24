@@ -299,6 +299,8 @@ class SimulationRunController(
         renderSwitch.checked = settings.renderMode
         renderPaletteSelect.selectedIndex = FieldPalette.entries.indexOf(palette)
         renderPaletteSelect.disabled = !settings.renderMode
+        simulationViewController.renderAgents = settings.renderAgents
+        displayAgentsSwitch.checked = settings.renderAgents
         simulationViewController.render()
     }
 
@@ -325,6 +327,7 @@ class SimulationRunController(
         renderSwitch.checked = simulationViewController.renderMode
         renderPaletteSelect.selectedIndex = FieldPalette.entries.indexOf(simulationViewController.renderPalette)
         renderPaletteSelect.disabled = !simulationViewController.renderMode
+        displayAgentsSwitch.checked = simulationViewController.renderAgents
     }
 
     /** Libellé de l'encodage courant : c'est le texte affiché dans la liste. */
@@ -514,6 +517,19 @@ class SimulationRunController(
         root.style.marginBottom = "0"
     }
 
+    /** Overlay the agents on top of the normalized fields in Render mode. */
+    private val displayAgentsSwitch = Switch(
+        page.i18n("Display agents"), rounded = true, outlined = true
+    ) { _, checked ->
+        simulationViewController.renderAgents = checked
+    }
+
+    private val displayAgentsField = BField(displayAgentsSwitch).apply {
+        root.style.marginLeft = "0"
+        root.style.marginBottom = "0"
+        (root.querySelector("label") as? org.w3c.dom.HTMLElement)?.style?.setProperty("white-space", "nowrap")
+    }
+
     // ---------------------------------------------------------- simulation bar modes
 
     private enum class SimulationBarMode { EXECUTION, FEATURES, RENDERING, DRAWING, EDITING }
@@ -556,6 +572,7 @@ class SimulationRunController(
 
     private val renderingRow: Div = Div(
         renderField,
+        displayAgentsField,
         BField(Control(reduceGridWindowButton), Control(enlargeGridWindowButton), grouped = true).apply {
             root.style.marginLeft = "0"
             root.style.marginBottom = "0"
@@ -719,6 +736,7 @@ class SimulationRunController(
         }
         actualFpsLabel.withTooltip(page.i18n("Measured simulation steps per second over the last second"))
         renderSwitch.withTooltip(page.i18n("Normalized field rendering using the selected palette"))
+        displayAgentsSwitch.withTooltip(page.i18n("Show agents over the rendered fields"))
         applySimulationBarMode()
         simulationViewController.onDisplayChanged = { syncDisplayControls() }
         applyDisplayDefaults(data.settings)

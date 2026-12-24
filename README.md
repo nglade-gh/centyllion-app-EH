@@ -607,24 +607,30 @@ ou **Editing** (`Édition`), **Execution** par défaut. À sa droite, sur toute 
 s'affiche la fenêtre du mode choisi : **Execution** regroupe rewind, run, un pas, pause, plan de
 mise à jour, itération, curseur de fps, cible `fps` et cadence mesurée (`fps : …`) ;
 **Features** regroupe Propriété (avec encodage et « Display others »), Masque et Géométrie ;
-**Rendering** regroupe l'interrupteur `Render` et sa palette, les loupes − / +, le recadrage et
-le plein écran ; **Drawing** regroupe toute la barre de dessin, du déplacement à la poubelle
-(outils, « Fill ? », taille, ajout aléatoire et effacement) ; **Editing** regroupe les deux
-lignes d'édition (copier/couper/coller/stencil, puis supprimer/pivoter/miroirs/désélectionner et
-les options de collage). Les fenêtres compactes partagent la classe `.centy-mode-row` ; si la
-largeur manque, elles défilent horizontalement sans barre visible. Le cadre rouge séparé sous
-la grille a disparu : dessin et édition vivent dans la barre de simulation.
+**Rendering** regroupe les interrupteurs `Render` et `Display agents` (`Afficher les agents`),
+la palette, les loupes − / +, le recadrage et le plein écran ; **Drawing** regroupe toute la
+barre de dessin, du déplacement à la poubelle (outils, « Fill ? », taille, ajout aléatoire et
+effacement) ; **Editing** regroupe les deux lignes d'édition (copier/couper/coller/stencil, puis
+supprimer/pivoter/miroirs/désélectionner et les options de collage). Les fenêtres compactes
+partagent la classe `.centy-mode-row` et une **hauteur fixe égale à celle du mode Editing**
+(`5.25rem`, le plus haut), centrées verticalement : la grille sous la barre ne saute plus quand
+on change de mode. Si la largeur manque, elles défilent horizontalement sans barre visible. Le
+cadre rouge séparé sous la grille a disparu : dessin et édition vivent dans la barre de
+simulation. Les infobulles `.centy-tooltip` masquent le pseudo-élément `::before` de Bulma, qui
+s'affichait dès le survol et laissait une bande noire clippée au-dessus des boutons.
 
 **Mode Rendu.** L'interrupteur `Render` et son sélecteur de palette sont dans la fenêtre
 **Rendering** de la barre (`renderingRow`) ; ils activent `SimulatorViewController.renderMode` et
-`renderPalette`. Le noyau
+`renderPalette`. L'interrupteur **Display agents** active `renderAgents` (vrai par défaut) : en
+mode Rendu, la couche transparente `agentBuffer` est redessinée par-dessus les champs normalisés. Le noyau
 porte `FieldPalette` (Viridis, Magma, Inferno, Greyscale) et `normalizeFieldValue` dans
 `core/.../model/fieldPalettes.kt`. En mode Rendu, `fieldLayer` calcule le minimum et le maximum
 finis du champ courant, normalise chaque case, lit la table de palette (256 entrées) et peint la
 couche à l'opacité du champ ; le mode normal garde la couleur unique et la rampe d'alpha. Réglage
 de vue : il ne modifie ni les valeurs ni le fichier et s'applique aussi aux captures. Défauts
 d'affichage dans `SimulationSettings` (`displayProperty`, `displayOthers`, `renderMode`,
-`renderPalette`), appliqués par `SimulationRunController.applyDisplayDefaults` à l'ouverture ;
+`renderPalette`, `renderAgents` (défaut vrai)), appliqués par
+`SimulationRunController.applyDisplayDefaults` à l'ouverture ;
 une propriété absente du modèle chargé est écartée et la liste revient à `None`. Tests noyau :
 `FieldPaletteTest`.
 

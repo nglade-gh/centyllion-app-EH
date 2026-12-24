@@ -513,6 +513,8 @@ object French: Locale {
         "Measured simulation steps per second over the last second" -> "Pas de simulation mesurés par seconde sur la dernière seconde"
         "Render" -> "Rendu"
         "Normalized field rendering using the selected palette" -> "Affichage normalisé des champs avec la palette choisie"
+        "Display agents" -> "Afficher les agents"
+        "Show agents over the rendered fields" -> "Afficher les agents en surimpression des champs rendus"
         "Number of simulation steps per second" -> "Nombre de pas de simulation par seconde"
         "Current iteration" -> "Itération courante"
         "No field" -> "Aucun champ"
