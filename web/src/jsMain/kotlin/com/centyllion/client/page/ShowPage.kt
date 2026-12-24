@@ -13,6 +13,7 @@ import com.centyllion.model.JournalLevel
 import com.centyllion.client.tutorial.ActionsTutorial
 import com.centyllion.client.tutorial.BacteriasTutorial
 import com.centyllion.client.tutorial.DisplayTutorial
+import com.centyllion.client.tutorial.DrawingFieldsTutorial
 import com.centyllion.client.tutorial.EditSelectionTutorial
 import com.centyllion.client.tutorial.GettingStartedTour
 import com.centyllion.client.tutorial.MeasuresGeometriesTutorial
@@ -392,6 +393,7 @@ class ShowPage(override val appContext: AppContext) : BulmaPage {
             expert to FieldFormulaTutorial(this),
             expert to MetaActionsTutorial(this),
             expert to MeasuresGeometriesTutorial(this),
+            expert to DrawingFieldsTutorial(this),
             beginner to DisplayTutorial(this)
         )
 
