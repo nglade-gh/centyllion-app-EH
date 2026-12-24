@@ -1430,6 +1430,21 @@ object French: Locale {
         "Variable '%0': %1" -> "Variable '%0' : %1"
         "A name starts with a letter or _, then letters, digits or _: no space, no other character" -> "Un nom commence par une lettre ou _, puis des lettres, des chiffres ou _ : sans espace ni autre caractère"
 
+        "Round" -> "Ronde"
+        "Square" -> "Carrée"
+        "Initial" -> "Initial"
+        "Current" -> "Courant"
+        "Replace" -> "Remplacer"
+        "Add" -> "Ajouter"
+        "Fill the field from the clicked cell" -> "Remplir le champ depuis la case cliquée"
+        "Clear the selected field" -> "Effacer le champ sélectionné"
+        "State" -> "État"
+        "Brush" -> "Brosse"
+        "Hardness" -> "Dureté"
+        "Force" -> "Force"
+        "Effect" -> "Effet"
+        "Stop on" -> "Arrêt sur"
+        "No stop" -> "Aucun arrêt"
         else -> null
     }
 }
