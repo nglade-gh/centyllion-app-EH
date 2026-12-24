@@ -1445,6 +1445,12 @@ object French: Locale {
         "Effect" -> "Effet"
         "Stop on" -> "Arrêt sur"
         "No stop" -> "Aucun arrêt"
+        "Drawing mode" -> "Mode de dessin"
+        "All fields" -> "Tous les champs"
+        "No exclusion" -> "Aucun"
+        "Clear agents" -> "Effacer les agents"
+        "Spray size" -> "Taille du spray"
+        "Erase the field" -> "Effacer le champ"
         else -> null
     }
 }
