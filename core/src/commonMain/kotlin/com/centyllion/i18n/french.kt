@@ -1451,6 +1451,7 @@ object French: Locale {
         "Clear agents" -> "Effacer les agents"
         "Spray size" -> "Taille du spray"
         "Erase the field" -> "Effacer le champ"
+        "Clear fields" -> "Effacer les champs"
         else -> null
     }
 }
