@@ -2053,6 +2053,17 @@ fun clampSimulationSize(value: Int): Int {
     return stepped.coerceIn(MIN_SIMULATION_SIZE, MAX_SIMULATION_SIZE)
 }
 
+/**
+ * Valeurs initiales dessinées d'un champ : uniquement les cases peintes, indexées par
+ * `y * width + x`. Le raster est stocké dans la simulation, comme les agents initiaux : il
+ * survit au rewind et au rechargement, et un champ absent garde ses formules `initial`.
+ */
+@Serializable
+data class FieldInitialCells(
+    val fieldId: Int = 0,
+    val cells: Map<Int, Float> = emptyMap()
+)
+
 @Serializable
 data class Simulation(
     val name: String, val description: String,
@@ -2070,6 +2081,12 @@ data class Simulation(
      *  Derived from [GrainModel.updatePlan]; not serialized (the plan is stored on the model). */
     @Transient
     val parallelUpdate: Boolean = true,
+    /**
+     * Raster initial dessiné des champs, appliqué après leurs formules `initial` au premier pas
+     * et conservé par le rewind. Absent des fichiers qui n'en portent pas.
+     */
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val fieldInitial: List<FieldInitialCells> = emptyList(),
 ) {
     val label: String
         get() = when {
@@ -2205,6 +2222,10 @@ data class Simulation(
         val currentSettings = this.settings
         val newAgents = if (currentSettings.agentsSize == newSettings.agentsSize) agents
         else List(newSettings.agentsSize) { -1 }
+        // un raster indexé sur l'ancienne grille n'a plus de sens après un changement de taille
+        val keptFieldInitial = if (
+            width == newSettings.effectiveWidth && height == newSettings.effectiveHeight
+        ) fieldInitial else emptyList()
 
         return Simulation(
             name = name,
@@ -2215,7 +2236,8 @@ data class Simulation(
             agents = newAgents,
             width = newSettings.effectiveWidth,
             height = newSettings.effectiveHeight,
-            parallelUpdate = parallelUpdate
+            parallelUpdate = parallelUpdate,
+            fieldInitial = keptFieldInitial
         )
     }
 
