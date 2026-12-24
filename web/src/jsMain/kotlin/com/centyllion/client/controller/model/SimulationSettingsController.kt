@@ -64,6 +64,7 @@ class SimulationSettingsController (
             heightStepper.show(new.effectiveHeight)
             colorController.data = new.backgroundColor ?: "Grey"
             showGridSwitch.checked = data.showGrid
+            saturationInput.value = saturationLabel()
             gridTextureUrlController.data = data.gridTextureUrl ?: ""
             onUpdate(old, new, this@SimulationSettingsController)
         }

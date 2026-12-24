@@ -353,6 +353,7 @@ object French: Locale {
         "Simulation Settings" -> "Paramètres de simulation"
         "Background Color" -> "Couleur du fond"
         "Grid" -> "Grille"
+        "Saturation min" -> "Saturation min"
         "Image URL" -> "URL de l'image"
 
         "Tutorial" -> "Tutoriel"
@@ -515,6 +516,7 @@ object French: Locale {
         "Normalized field rendering using the selected palette" -> "Affichage normalisé des champs avec la palette choisie"
         "Display agents" -> "Afficher les agents"
         "Show agents over the rendered fields" -> "Afficher les agents en surimpression des champs rendus"
+        "Show or hide the grid lines" -> "Afficher ou masquer les traits de la grille"
         "Number of simulation steps per second" -> "Nombre de pas de simulation par seconde"
         "Current iteration" -> "Itération courante"
         "No field" -> "Aucun champ"

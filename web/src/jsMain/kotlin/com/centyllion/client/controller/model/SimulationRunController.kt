@@ -48,15 +48,32 @@ class SimulationRunController(
 
     override var data: Simulation by observable(simulation) { _, old, new ->
         if (old != new) {
+            if (!old.changesTheRunTo(new)) {
+                // un réglage d'affichage (grille, fond, saturation) ne relance pas la simulation
+                currentSimulator.displaySettings = new.settings
+                if (old.settings.displayProperty != new.settings.displayProperty ||
+                    old.settings.displayOthers != new.settings.displayOthers ||
+                    old.settings.renderMode != new.settings.renderMode ||
+                    old.settings.renderPalette != new.settings.renderPalette ||
+                    old.settings.renderAgents != new.settings.renderAgents) {
+                    applyDisplayDefaults(new.settings)
+                }
+                syncRenderEnvironmentControls()
+                simulationViewController.render()
+                refresh()
+                return@observable
+            }
             currentSimulator = Simulator(context, new, page.appContext.locale)
             loop = SimulationLoop(currentSimulator)
             simulationViewController.data = currentSimulator
             if (old.settings.displayProperty != new.settings.displayProperty ||
                 old.settings.displayOthers != new.settings.displayOthers ||
                 old.settings.renderMode != new.settings.renderMode ||
-                old.settings.renderPalette != new.settings.renderPalette) {
+                old.settings.renderPalette != new.settings.renderPalette ||
+                old.settings.renderAgents != new.settings.renderAgents) {
                 applyDisplayDefaults(new.settings)
             }
+            syncRenderEnvironmentControls()
             running = false
             onUpdate(old, new, this@SimulationRunController)
             refresh()
@@ -301,7 +318,30 @@ class SimulationRunController(
         renderPaletteSelect.disabled = !settings.renderMode
         simulationViewController.renderAgents = settings.renderAgents
         displayAgentsSwitch.checked = settings.renderAgents
+        showGridSwitch.checked = settings.showGrid
+        renderSaturationSlider.value = saturationText(settings.saturationMin)
         simulationViewController.render()
+    }
+
+    /** Valeur de saturation affichée par le curseur (deux décimales au plus). */
+    private fun saturationText(value: Double): String = ((value * 100).toInt() / 100.0).toString()
+
+    /** Met à jour un réglage d'affichage sans reconstruire le simulateur (pas courant conservé). */
+    private fun updateDisplaySettings(transform: (SimulationSettings) -> SimulationSettings) {
+        val old = data
+        val newSettings = transform(old.settings)
+        if (newSettings == old.settings) return
+        val next = old.updateSettings(newSettings)
+        currentSimulator.displaySettings = next.settings
+        data = next
+        simulationViewController.render()
+        onUpdate(old, next, this)
+    }
+
+    /** Reflète les réglages grille/saturation du simulateur dans la fenêtre Rendering. */
+    private fun syncRenderEnvironmentControls() {
+        showGridSwitch.checked = currentSimulator.displaySettings.showGrid
+        renderSaturationSlider.value = saturationText(currentSimulator.displaySettings.saturationMin)
     }
 
     /** Re-reads the view state after a display meta-action and updates the bar controls. */
@@ -530,6 +570,37 @@ class SimulationRunController(
         (root.querySelector("label") as? org.w3c.dom.HTMLElement)?.style?.setProperty("white-space", "nowrap")
     }
 
+    /** Affiche ou masque les traits de la grille, sans relancer la simulation. */
+    private val showGridSwitch = Switch(
+        page.i18n("Grid"), checked = currentSimulator.displaySettings.showGrid,
+        rounded = true, outlined = true
+    ) { _, checked -> updateDisplaySettings { it.copy(showGrid = checked) } }
+
+    private val gridField = BField(showGridSwitch).apply {
+        root.style.marginLeft = "0"
+        root.style.marginBottom = "0"
+        (root.querySelector("label") as? org.w3c.dom.HTMLElement)?.style?.setProperty("white-space", "nowrap")
+    }
+
+    /** Saturation minimale de l'encodage des propriétés (0 à 0,9), comme dans les Paramètres. */
+    private val renderSaturationSlider = Slider(
+        saturationText(currentSimulator.displaySettings.saturationMin), "0", "0.9", "0.05",
+        color = ElementColor.Info, circle = true
+    ) { _, value ->
+        value.toDoubleOrNull()?.let { chosen -> updateDisplaySettings { it.copy(saturationMin = chosen) } }
+    }.apply { root.style.width = "85px" }
+
+    private val renderSaturationField = BField(
+        Control(Value(page.i18n("Saturation min"))), Control(renderSaturationSlider), grouped = true
+    ).apply {
+        root.style.setProperty("display", "flex")
+        root.style.setProperty("align-items", "center")
+        root.style.setProperty("gap", "0.4rem")
+        (root.querySelector(".label") as? org.w3c.dom.HTMLElement)?.style?.setProperty("margin-bottom", "0")
+        root.style.marginLeft = "0"
+        root.style.marginBottom = "0"
+    }
+
     // ---------------------------------------------------------- simulation bar modes
 
     private enum class SimulationBarMode { FEATURES, RENDERING, DRAWING, EDITING }
@@ -583,8 +654,13 @@ class SimulationRunController(
 
     private val renderingRow: Div = Div(
         renderField,
-        displayAgentsField
-    ).apply { styleModeRow(this) }
+        displayAgentsField,
+        gridField,
+        renderSaturationField
+    ).apply {
+        styleModeRow(this)
+        root.classList.add("centy-render-row")
+    }
 
     private val drawingRow: Div = Div(simulationViewController.toolbar).apply { styleModeRow(this) }
     private val editingRow: Div = Div(simulationViewController.editToolbar).apply { styleModeRow(this) }
@@ -749,6 +825,7 @@ class SimulationRunController(
         actualFpsLabel.withTooltip(page.i18n("Measured simulation steps per second over the last second"))
         renderSwitch.withTooltip(page.i18n("Normalized field rendering using the selected palette"))
         displayAgentsSwitch.withTooltip(page.i18n("Show agents over the rendered fields"))
+        showGridSwitch.withTooltip(page.i18n("Show or hide the grid lines"))
         applySimulationBarMode()
         val dropdownOverflowObserver = MutationObserver { _, _ -> syncOpenDropdownOverflow() }
         dropdownOverflowObserver.observe(

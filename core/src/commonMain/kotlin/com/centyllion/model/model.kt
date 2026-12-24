@@ -2082,6 +2082,11 @@ data class Simulation(
 
     val dataSize = levelSize * depth
 
+    /** True when a change would restart the run; display-only settings leave the step intact. */
+    fun changesTheRunTo(other: Simulation): Boolean =
+        agents != other.agents || width != other.width || height != other.height ||
+            depth != other.depth || seed != other.seed
+
     /** Move [index] on given [direction] of [step] cases, whatever the index, it will always remains inside the simulation. */
     fun moveIndex(index: Int, direction: Direction, step: Int = 1): Int {
         var z = index / levelSize
