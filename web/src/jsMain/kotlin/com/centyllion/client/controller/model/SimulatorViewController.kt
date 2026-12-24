@@ -2201,6 +2201,8 @@ class SimulatorViewController(
         val isNotPositiveInt = v.toIntOrNull()?.let { it <= 0 } ?: true
         randomAddButton.disabled = isNotPositiveInt
         randomAddButton.color = if (isNotPositiveInt) ElementColor.Danger else ElementColor.Primary
+    }.apply {
+        root.title = page.i18n("Number of agents per spray")
     }
 
     val randomAddButton = iconButton(Icon("spray-can"), ElementColor.Primary, rounded = true) {
@@ -2219,7 +2221,7 @@ class SimulatorViewController(
             onUpdate(true, data, this)
             render()
         }
-    }
+    }.apply { root.title = page.i18n("Spray agents at random") }
 
     val randomAddField = Field(
         Control(randomAddCountInput),
@@ -2241,7 +2243,7 @@ class SimulatorViewController(
         }
         onUpdate(true, data, this)
         render()
-    }
+    }.apply { root.title = page.i18n("Clear agents") }
 
     /** "Value info" mode: hovering a cell shows the field concentrations at that point.
      *  On by default; the switch lives in the Settings tab. */
@@ -2401,7 +2403,7 @@ class SimulatorViewController(
 
     private val clearFieldsButton = iconButton(Icon("trash"), ElementColor.Danger, true) {
         clearSelectedFields()
-    }
+    }.apply { root.title = page.i18n("Clear fields") }
 
     private val fieldTrashGroup = trashGroup(clearFieldsButton, fieldClearTargetField)
 
@@ -2429,7 +2431,7 @@ class SimulatorViewController(
 
     private val agentSizeControl = propertyGroup(
         page.i18n("Spray size"), wrapDrawingSelect(agentSizeSelect, "88px").root
-    )
+    ).apply { root.title = page.i18n("Spray size") }
 
     private val agentCustomSlider = Slider(
         agentCustomSize.toString(), "0", maxGridSize().toString(), "1",
@@ -2442,7 +2444,7 @@ class SimulatorViewController(
 
     private val agentCustomGroup = propertyGroup(
         null, agentCustomSlider.root, agentCustomInput
-    )
+    ).apply { root.title = page.i18n("Custom spray size") }
 
     private val agentPropertiesGroup = Div(agentSizeControl, agentCustomGroup).apply {
         root.classList.add("is-flex", "is-align-items-center")
@@ -2457,34 +2459,36 @@ class SimulatorViewController(
     ) { _, _ -> }.apply { root.style.width = "48px" }
 
     private val fieldSizeInput = newNumberInput("10", "2.8rem").apply {
-        title = "Size"
+        title = page.i18n("Field brush size")
     }
 
-    private val fieldSizeGroup = propertyGroup("Size", fieldSizeSlider.root, fieldSizeInput)
+    private val fieldSizeGroup = propertyGroup("Size", fieldSizeSlider.root, fieldSizeInput).apply {
+        root.title = page.i18n("Field brush size")
+    }
 
     private val fieldHardnessSlider = Slider(
         "0.5", "0", "1", "0.05", color = ElementColor.Info, circle = true
     ) { _, _ -> }.apply { root.style.width = "42px" }
 
     private val fieldHardnessInput = newNumberInput("0.5", "2.6rem").apply {
-        title = page.i18n("Hardness")
+        title = page.i18n("Field brush hardness")
     }
 
     private val fieldHardnessGroup = propertyGroup(
         page.i18n("Hardness"), fieldHardnessSlider.root, fieldHardnessInput
-    )
+    ).apply { root.title = page.i18n("Field brush hardness") }
 
     private val fieldForceSlider = Slider(
         "1", "0", "1", "0.05", color = ElementColor.Info, circle = true
     ) { _, _ -> }.apply { root.style.width = "42px" }
 
     private val fieldForceInput = newNumberInput("1", "2.6rem").apply {
-        title = page.i18n("Force")
+        title = page.i18n("Field brush force")
     }
 
     private val fieldForceGroup = propertyGroup(
         page.i18n("Force"), fieldForceSlider.root, fieldForceInput
-    )
+    ).apply { root.title = page.i18n("Field brush force") }
 
     private val fieldEffectSelect = newDrawingSelect().apply {
         addEventListener("change", {
@@ -2495,7 +2499,7 @@ class SimulatorViewController(
 
     private val fieldEffectGroup = propertyGroup(
         null, wrapDrawingSelect(fieldEffectSelect, "80px").root
-    ).apply { root.title = page.i18n("Effect") }
+    ).apply { root.title = page.i18n("Field paint effect") }
 
     private val fieldExcludeSelect = newDrawingSelect().apply {
         addEventListener("change", { fieldExcludeTarget = value })
@@ -2503,7 +2507,7 @@ class SimulatorViewController(
 
     private val fieldExcludeGroup = propertyGroup(
         null, wrapDrawingSelect(fieldExcludeSelect, "140px").root
-    ).apply { root.title = page.i18n("Exclude agents") }
+    ).apply { root.title = page.i18n("Agent exclusion mask") }
 
     private val fieldPropertiesGroup = Div(
         fieldSizeGroup, fieldHardnessGroup, fieldForceGroup, fieldExcludeGroup
@@ -2513,7 +2517,9 @@ class SimulatorViewController(
         root.style.flex = "0 0 auto"
     }
 
-    private val fillGroup = propertyGroup(null, fillSwitch.root)
+    private val fillGroup = propertyGroup(null, fillSwitch.root).apply {
+        root.title = page.i18n("Fill shapes or draw outlines")
+    }
 
     private val propertiesLine = Div(
         fillGroup, agentPropertiesGroup, fieldPropertiesGroup
@@ -2865,13 +2871,17 @@ class SimulatorViewController(
     private val toricSwitch = Switch(
         text = page.i18n("Toric paste"), checked = toricPaste,
         color = ElementColor.Info, size = Size.Small, rounded = true
-    ) { _, value -> toricPaste = value }
+    ) { _, value -> toricPaste = value }.apply {
+        root.title = page.i18n("Toric paste: wrap overflowing cells on the opposite side")
+    }
 
     /** "Overwrite ?" switch: when on, a paste replaces the visible agents in place. */
     private val overwriteSwitch = Switch(
         text = page.i18n("Overwrite ?"), checked = overwriteOnPaste,
         color = ElementColor.Warning, size = Size.Small, rounded = true
-    ) { _, value -> overwriteOnPaste = value }
+    ) { _, value -> overwriteOnPaste = value }.apply {
+        root.title = page.i18n("Overwrite: replace visible agents when pasting")
+    }
 
     /** Première ligne d'édition : copier, couper, coller, stencil et son aide. */
     private val editButtonsField = Field(addons = true).apply {

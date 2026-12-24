@@ -153,6 +153,14 @@ class SimulationRunController(
     ) {
         val newPlan = if (context.isSequentialUpdate) PARALLEL_UPDATE_PLAN else SEQUENTIAL_UPDATE_PLAN
         context = context.copy(updatePlan = newPlan)
+        updateParallelTooltip()
+    }
+
+    private fun updateParallelTooltip() {
+        parallelButton.withTooltip(
+            if (context.isSequentialUpdate) page.i18n("Update plan: sequential (cells one after the other) — click for parallel")
+            else page.i18n("Update plan: parallel (all cells read the state of the step) — click for sequential")
+        )
     }
 
     val fpsSlider = Slider(
@@ -163,6 +171,7 @@ class SimulationRunController(
         fpsLabel.text = if (fps >= 200) "max" else "$value fps"
     }.apply {
         root.style.width = "100px"
+        root.title = page.i18n("Simulation speed")
     }
 
     val stepLabel = Label()
@@ -547,6 +556,7 @@ class SimulationRunController(
     }.apply {
         root.style.width = "130px"
         root.style.fontSize = "0.85rem"
+        root.title = page.i18n("Field colour palette")
         disabled = true
     }
 
@@ -559,6 +569,7 @@ class SimulationRunController(
         root.style.setProperty("gap", "0.4rem")
         root.style.marginLeft = "0"
         root.style.marginBottom = "0"
+        root.title = page.i18n("Field colour palette")
     }
 
     /** Overlay the agents on top of the normalized fields in Render mode. */
@@ -603,6 +614,7 @@ class SimulationRunController(
         (root.querySelector(".label") as? org.w3c.dom.HTMLElement)?.style?.setProperty("margin-bottom", "0")
         root.style.marginLeft = "0"
         root.style.marginBottom = "0"
+        root.title = page.i18n("Minimum saturation for fields")
     }
 
     // ---------------------------------------------------------- simulation bar modes
@@ -690,6 +702,7 @@ class SimulationRunController(
         applySimulationBarMode()
     }.apply {
         root.classList.add("centy-mode-select")
+        root.title = page.i18n("Simulation bar mode")
         root.style.width = "155px"
         root.style.fontSize = "0.85rem"
         root.style.flex = "0 0 auto"
@@ -817,6 +830,12 @@ class SimulationRunController(
             MutationObserverInit(childList = true, subtree = true, attributes = true)
         )
         window.setTimeout({ animationCallback(0.0) }, 250)
+        rewindButton.withTooltip(page.i18n("Rewind: back to the starting state"))
+        runButton.withTooltip(page.i18n("Run the simulation"))
+        stepButton.withTooltip(page.i18n("One step forward"))
+        stopButton.withTooltip(page.i18n("Pause the simulation"))
+        resetOrbitButton.withTooltip(page.i18n("Reset the view (camera and zoom)"))
+        fullscreenButton.withTooltip(page.i18n("Full screen: give the grid the whole window"))
         reduceGridWindowButton.withTooltip(page.i18n("Reduce the grid window (right click: dezoom)"))
         enlargeGridWindowButton.withTooltip(page.i18n("Enlarge the grid window (right click: dezoom)"))
         // un clic droit sur l'une des deux loupes dézoome la fenêtre de grille
@@ -826,10 +845,16 @@ class SimulationRunController(
                 simulationViewController.shrinkGridWindow()
             })
         }
+        fpsLabel.withTooltip(page.i18n("Number of simulation steps per second"))
         actualFpsLabel.withTooltip(page.i18n("Measured simulation steps per second over the last second"))
         renderSwitch.withTooltip(page.i18n("Normalized field rendering using the selected palette"))
         displayAgentsSwitch.withTooltip(page.i18n("Show agents over the rendered fields"))
         showGridSwitch.withTooltip(page.i18n("Show or hide the grid lines"))
+        updateParallelTooltip()
+        displayPropertyDropdown.root.title = page.i18n("Property to display by colour")
+        displayedMaskDropdown.root.title = page.i18n("Measure mask overlaid on the grid")
+        displayedGeometryDropdown.root.title = page.i18n("Geometry boundary overlaid on the grid")
+        displayEncodingController.root.title = page.i18n("Text encoding for display")
         applySimulationBarMode()
         val dropdownOverflowObserver = MutationObserver { _, _ -> syncOpenDropdownOverflow() }
         dropdownOverflowObserver.observe(
