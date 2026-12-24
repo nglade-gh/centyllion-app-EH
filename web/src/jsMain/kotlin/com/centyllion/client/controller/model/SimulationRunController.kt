@@ -563,6 +563,13 @@ class SimulationRunController(
         BField(Control(fpsSlider), Control(fpsLabel), actualFpsControl, grouped = true).apply {
             root.style.marginLeft = "0.6rem"
             root.style.marginBottom = "0"
+        },
+        BField(
+            Control(reduceGridWindowButton), Control(enlargeGridWindowButton),
+            Control(resetOrbitButton), Control(fullscreenButton), grouped = true
+        ).apply {
+            root.style.marginLeft = "auto"
+            root.style.marginBottom = "0"
         }
     ).apply {
         styleModeRow(this)
@@ -576,15 +583,7 @@ class SimulationRunController(
 
     private val renderingRow: Div = Div(
         renderField,
-        displayAgentsField,
-        BField(Control(reduceGridWindowButton), Control(enlargeGridWindowButton), grouped = true).apply {
-            root.style.marginLeft = "0"
-            root.style.marginBottom = "0"
-        },
-        BField(Control(resetOrbitButton), Control(fullscreenButton), grouped = true).apply {
-            root.style.marginLeft = "0"
-            root.style.marginBottom = "0"
-        }
+        displayAgentsField
     ).apply { styleModeRow(this) }
 
     private val drawingRow: Div = Div(simulationViewController.toolbar).apply { styleModeRow(this) }
