@@ -28,8 +28,10 @@ Options :
     --out <dir>       répertoire de sortie (défaut : ``<version>/dist``)
 
 L'archive contient le contenu de ``web/webroot`` **à la racine** (pas de
-dossier ``webroot/``). ``certs/`` (clés privées), les ``test_*.json`` et les
-``.DS_Store`` sont exclus. Aucune dépendance externe (bibliothèque standard).
+dossier ``webroot/``). ``certs/`` (clés privées), les ``test_*.json``, les
+``.DS_Store`` et les configurations d'instance ``nisma.json`` / ``bugreport.json``
+sont exclus (une mise à jour n'écrase pas la configuration existante). Aucune
+dépendance externe (bibliothèque standard).
 
 Portabilité : aucun chemin n'est codé en dur (tout est déduit de l'emplacement du
 script). Pour « forever », le dépôt voisin est cherché à côté d'Endless Bloom ;
@@ -76,7 +78,7 @@ VERSIONS = {
 
 EXCLUDED_DIRS = {"certs"}
 EXCLUDED_PREFIXES = ("test_",)
-EXCLUDED_NAMES = {".DS_Store"}
+EXCLUDED_NAMES = {".DS_Store", "nisma.json", "bugreport.json"}
 REQUIRED = ("index.html", "js/centyllion/centyllion.js", "version.json")
 
 
