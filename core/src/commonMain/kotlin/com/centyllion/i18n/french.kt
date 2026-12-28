@@ -1457,6 +1457,7 @@ object French: Locale {
         "Minimum saturation for fields" -> "Saturation minimale d'affichage des champs"
         "Property to display by colour" -> "Propriété affichée par couleur"
         "Measure" -> "Mesure"
+        "Display others" -> "Afficher les autres agents"
         "Measure overlaid on the grid" -> "Mesure superposée à la grille"
         "Measure mask overlaid on the grid" -> "Masque de mesure superposé à la grille"
         "Geometry boundary overlaid on the grid" -> "Frontière de géométrie superposée à la grille"
