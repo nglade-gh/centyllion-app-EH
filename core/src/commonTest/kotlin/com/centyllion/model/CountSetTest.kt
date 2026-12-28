@@ -88,11 +88,28 @@ class CountSetTest {
     }
 
     @Test
+    fun testCountSetWithCoordinatesAndOnAgentList() {
+        // middle cell (5,5) is 0; neighbours include type 0 at (4,5) and type 1 at (6,5)
+        val cells = arrayOf(
+            Triple(5, 5, 0), Triple(4, 5, 0), Triple(6, 5, 1),
+        )
+        val counts = step("x == 5 && y == 5 && count({0,1}, 5, 5) == 2", *cells)
+        assertEquals(1, counts[0] ?: 0, "count({0,1}, x, y) autour du centre vaut 2 : seul le centre tire")
+        assertEquals(2, counts[1] ?: 0)
+        val fired = step("onAgent({0,1}, -1, 0) && onAgent({0,1})", *cells)
+        assertEquals(1, fired[0] ?: 0, "onAgent avec liste : seul le centre voit un voisin listé à gauche")
+        assertEquals(2, fired[1] ?: 0)
+    }
+
+    @Test
     fun testCountSetValidatesItsList() {
         assertNull(validatePredicateFormula("count({0,1}) >= 2"), "a grain list of ids is valid")
         assertNull(validatePredicateFormula("count({30}) >= 1"), "no 30-type limit for count({…})")
         assertNotNull(validatePredicateFormula("count({}) >= 1"), "the empty list is refused")
         assertNotNull(validatePredicateFormula("count({-1}) >= 1"), "the sentinel -1 belongs to count(-1)")
         assertNotNull(validatePredicateFormula("count({0,0.5}) >= 1"), "ids are whole numbers")
+        assertNull(validatePredicateFormula("count({0,1}, 2, 3) >= 1"), "count liste avec coordonnées")
+        assertNull(validatePredicateFormula("onAgent({0,1}, -1, 0)"), "onAgent avec liste")
+        assertNotNull(validatePredicateFormula("onAgent({})"), "liste vide refusée pour onAgent")
     }
 }

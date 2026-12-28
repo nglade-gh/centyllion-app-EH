@@ -1217,8 +1217,8 @@ bouton d'écriture CSV, duplication, suppression ; éditeur dans l'onglet **Mod�
   formule booléenne libre (évaluée en fin de pas hors case, `rand()` autorisé).
 - **Colonnes** : nom obligatoire `[A-Za-z_][A-Za-z0-9_.-]*`, type unique (Number, Boolean,
   String), source parmi une liste intelligente : **Formula** en première entrée (saisie libre :
-  opérations, `measure(...)`, `count(id)` (grille entière), `count(-1)` (tous les agents),
-  `count(-2)` (cases vides), `count(id,x,y)` (voisins), `field`, `agent`, `ageAt`, `rand`,
+  opérations, `measure(...)`, `count(id)` / `count({ids})` (grille entière), `count(-1)` (tous les agents),
+  `count(-2)` (cases vides), `count(id,x,y)` / `count({ids},x,y)` (voisins), `field`, `agent`, `ageAt`, `rand`,
   tests d'état ; `get`/`age(n)` refusés), `step`, `agent_count`,
   `total_agents`, `agent_position_x`/`_y` (position moyenne), `agent_property` (somme/moyenne/
   min/max d'une propriété d'agent, âge compris), `measure` (dernière valeur échantillonnée,
