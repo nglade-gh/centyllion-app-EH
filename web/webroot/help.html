@@ -799,7 +799,7 @@ Actions           : Remove(0,0,0), Remove(1,-1,0), AddProduct(0,0,0)</code></pre
     pas, pause, plan de mise à jour, itération, curseur et cible <code>fps</code>, cadence mesurée
     <code>fps : …</code>, puis à droite les loupes − / +, le recadrage et le plein écran) reste
     au-dessus du cadre rose. Le cadre rose entoure une liste déroulante magenta et la petite
-    fenêtre affichée à sa droite : <b>Features</b> (par défaut) pour Propriété, Masque et
+    fenêtre affichée à sa droite : <b>Features</b> (par défaut) pour Propriété, Mesure et
     Géométrie, <b>Rendering</b> pour les interrupteurs <code>Render</code>, « Display agents » et
     <b>Grid</b>, la palette et le curseur <b>Saturation min</b> (alignés sur la même ligne),
     <b>Drawing</b> pour la barre de dessin Agent/Champ (sélecteur de mode à gauche, outils et propriétés adaptés), sur deux lignes compactes, alignées à gauche et
@@ -922,7 +922,7 @@ Actions           : Remove(0,0,0), Remove(1,-1,0), AddProduct(0,0,0)</code></pre
   <h3>Fonctions spécifiques à la simulation</h3>
   <table>
     <tr><th>Fonction</th><th>Description</th><th>Disponible dans</th></tr>
-    <tr><td><code>count(agentId)</code></td><td>Nombre de voisins de ce type (les 8 cases adjacentes). <code>count(-1)</code> compte tous les agents, <code>count(-2)</code> les voisins vides.</td><td>Champs et comportements</td></tr>
+    <tr><td><code>count(agentId)</code></td><td>Nombre de voisins de ce type (les 8 cases adjacentes). <code>count(-1)</code> compte tous les agents, <code>count(-2)</code> les voisins vides. Sans case courante (export, condition de modificateur), <code>count(id)</code> compte les agents du type id dans toute la grille, <code>count(-1)</code> tous les agents et <code>count(-2)</code> les cases vides ; <code>count(id, x, y)</code> compte les voisins autour de la case absolue (x, y).</td><td>Champs, comportements, exports</td></tr>
     <tr><td><code>count({ids})</code></td><td>Nombre de voisins dont le type figure dans la liste : <code>count({0,1})</code> vaut 3 pour deux voisins de type 0 et un de type 1. Les multiplicités comptent, contrairement aux quatre prédicats <code>has…</code> qui raisonnent sur l'ensemble des types présents. La liste est dédoublonnée (<code>count({0,0})</code> = <code>count(0)</code>) et n'est pas limitée à 30 types.</td><td>Champs et comportements</td></tr>
     <tr><td><code>agent(x, y)</code></td><td>ID de l'agent à la position (x, y), ou <code>-1</code> si vide.</td><td>Champs et comportements</td></tr>
     <tr><td><code>countEmpty()</code></td><td>Nombre de <strong>cases vides</strong> parmi les huit voisines (une paroi fermée compte comme vide).</td><td>Champs et comportements</td></tr>
@@ -2159,7 +2159,7 @@ measure("Bordure", "densite")   // par nom de mesure</code></pre>
 
   <h3>11.8 Superposition du masque, et ce qui n'existe pas encore</h3>
   <p>
-    Dans la barre d'affichage de la simulation, la liste <b>Masque</b> (à côté de <i>Propriété</i>)
+    Dans la barre d'affichage de la simulation, la liste <b>Mesure</b> (à côté de <i>Propriété</i>)
     superpose le <b>masque courant</b> d'une mesure à la grille : ses capteurs élémentaires sont
     teintés en bleu translucide. C'est le masque d'exécution, donc celui qu'un modificateur peut
     avoir édité — l'aperçu de l'éditeur montre, lui, le design. L'entrée <b>All</b> de la liste
@@ -2212,7 +2212,7 @@ measure("Bordure", "densite")   // par nom de mesure</code></pre>
     Les commandes d'un modificateur s'exécutent <b>pendant la phase des modificateurs</b>, dans
     l'ordre de la formule : <code>Select</code>, <code>Copy</code> et <code>Paste</code> d'une même
     formule voient leurs effets l'un l'autre, et l'échantillon de fin de pas voit le masque tel
-    qu'il vient d'être édité. La liste <b>Masque</b> de la barre d'affichage de la simulation montre
+    qu'il vient d'être édité. La liste <b>Mesure</b> de la barre d'affichage de la simulation montre
     ce masque courant.
   </p>
   <p>
@@ -2343,9 +2343,11 @@ measure("Bordure", "densite")   // par nom de mesure</code></pre>
     <thead><tr><th>Source</th><th>Valeur</th></tr></thead>
     <tbody>
       <tr><td><code>formula</code></td><td>Formule libre typée par la colonne : opérations (+, -, *, sin, …),
-        <code>measure(id, "propriété")</code>, <code>population(id)</code>, <code>totalAgents()</code>,
+        <code>measure(id, "propriété")</code>, <code>count(id)</code> (agents du type id dans la grille entière),
+        <code>count(-1)</code> (tous les agents), <code>count(-2)</code> (cases vides),
+        <code>count(id, x, y)</code> (voisins autour d'une case absolue),
         <code>field(id, x, y)</code>, <code>agent(x, y)</code>, <code>ageAt(x, y)</code>,
-        <code>count(id, x, y)</code>, <code>rand(...)</code>, tests d'état <code>Is...</code>.
+        <code>rand(...)</code>, tests d'état <code>Is...</code>.
         <code>get(...)</code> et <code>age(n)</code> sont refusés (pas de case courante).</td></tr>
       <tr><td><code>step</code></td><td>Numéro du pas courant</td></tr>
       <tr><td><code>agent_count</code></td><td>Nombre d'agents d'un type dans la grille entière</td></tr>

@@ -142,6 +142,65 @@ fun isExportColumnName(name: String): Boolean = exportColumnNamePattern.matches(
 /** Même règle que les colonnes ; le nom de fichier est obligatoire en plus. */
 fun isExportFileName(name: String): Boolean = name.isNotBlank() && name != "." && name != ".." && isExportColumnName(name)
 
+/**
+ * Réécrit les anciennes écritures d'export `population(id)` et `totalAgents()` vers la
+ * fonction unique `count(...)` : `population(id)` devient `count(id)`, `totalAgents()` devient
+ * `count(-1)`. Les chaînes entre guillemets sont conservées telles quelles. Idempotent.
+ */
+fun migrateLegacyExportFormula(formula: String): String {
+    if (formula.isEmpty()) return formula
+    val out = StringBuilder(formula.length)
+    var i = 0
+    while (i < formula.length) {
+        val c = formula[i]
+        if (c == '"' || c == '\'') {
+            val quote = c
+            out.append(c)
+            i++
+            while (i < formula.length) {
+                val d = formula[i]
+                out.append(d)
+                if (d == '\\' && i + 1 < formula.length) {
+                    out.append(formula[i + 1])
+                    i += 2
+                    continue
+                }
+                i++
+                if (d == quote) break
+            }
+            continue
+        }
+        if (c.isLetter() || c == '_') {
+            val start = i
+            i++
+            while (i < formula.length && (formula[i].isLetterOrDigit() || formula[i] == '_')) i++
+            val name = formula.substring(start, i)
+            if (name == "population") {
+                out.append("count")
+                continue
+            }
+            if (name == "totalAgents") {
+                var j = i
+                while (j < formula.length && formula[j].isWhitespace()) j++
+                if (j < formula.length && formula[j] == '(') {
+                    var k = j + 1
+                    while (k < formula.length && formula[k].isWhitespace()) k++
+                    if (k < formula.length && formula[k] == ')') {
+                        out.append("count(-1)")
+                        i = k + 1
+                        continue
+                    }
+                }
+            }
+            out.append(name)
+            continue
+        }
+        out.append(c)
+        i++
+    }
+    return out.toString()
+}
+
 /** Valeur typée d'une cellule d'export. */
 sealed interface ExportValue {
     data class Number(val value: Double) : ExportValue
@@ -356,6 +415,8 @@ data class ExportAtom(
 object ExportPredicates {
 
     private val stepAtom = Regex("""^step\s*(==|!=|<=|>=|<|>)\s*(-?\d+(?:\.\d+)?)$""")
+    private val countAtom = Regex("""^count\(\s*(-?\d+)\s*\)\s*(==|!=|<=|>=|<|>)\s*(-?\d+(?:\.\d+)?)$""")
+    // compatibilité de lecture des formules non encore migrées
     private val populationAtom = Regex("""^population\(\s*(\d+)\s*\)\s*(==|!=|<=|>=|<|>)\s*(-?\d+(?:\.\d+)?)$""")
     private val totalAtom = Regex("""^totalAgents\(\s*\)\s*(==|!=|<=|>=|<|>)\s*(-?\d+(?:\.\d+)?)$""")
     private val measureAtom = Regex("""^measure\(\s*(-?\d+)\s*,\s*"([^"]+)"\s*\)\s*(==|!=|<=|>=|<|>)\s*(-?\d+(?:\.\d+)?)$""")
@@ -384,8 +445,8 @@ object ExportPredicates {
     fun toFormula(atoms: List<ExportAtom>): String = atoms.joinToString(" && ") { atom ->
         val head = when (atom.kind) {
             ExportAtomKind.STEP -> "step"
-            ExportAtomKind.POPULATION -> "population(${atom.grain ?: -1})"
-            ExportAtomKind.TOTAL_AGENTS -> "totalAgents()"
+            ExportAtomKind.POPULATION -> "count(${atom.grain ?: -1})"
+            ExportAtomKind.TOTAL_AGENTS -> "count(-1)"
             ExportAtomKind.MEASURE -> "measure(${atom.measure ?: 0}, \"${atom.property ?: ""}\")"
         }
         "$head ${atom.op.token()} ${number(atom.constant)}"
@@ -402,6 +463,17 @@ object ExportPredicates {
                     ExportAtomKind.STEP,
                     op = tokenOperator(step.groupValues[1]),
                     constant = step.groupValues[2].toDouble()
+                )
+                continue
+            }
+            val count = countAtom.matchEntire(part)
+            if (count != null) {
+                val id = count.groupValues[1].toIntOrNull()
+                atoms += ExportAtom(
+                    if (id == -1) ExportAtomKind.TOTAL_AGENTS else ExportAtomKind.POPULATION,
+                    grain = id?.takeIf { it >= 0 },
+                    op = tokenOperator(count.groupValues[2]),
+                    constant = count.groupValues[3].toDouble()
                 )
                 continue
             }
