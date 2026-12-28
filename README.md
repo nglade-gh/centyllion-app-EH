@@ -662,7 +662,7 @@ d'exécution** (rewind, run, un pas, pause, plan de mise à jour, itération, cu
 reste au-dessus du cadre rose quelle que soit la fenêtre choisie. Le cadre rose entoure la liste
 déroulante magenta et la fenêtre active : la liste propose **Features** (`Caractéristiques`, par
 défaut), **Rendering** (`Rendu`), **Drawing** (`Dessin`) et **Editing** (`Édition`).
-**Features** regroupe Propriété (avec encodage et « Display others »), Mesure et Géométrie ;
+**Features** regroupe Propriété (avec encodage et « Afficher les autres agents »), Mesure et Géométrie ;
 **Rendering** regroupe sur une même ligne les interrupteurs `Render`, `Display agents`
 (`Afficher les agents`) et `Grid` (`Grille`), la palette et le curseur `Saturation min` ; **Drawing**
 regroupe sur deux lignes compactes, alignées à gauche et centrées verticalement dans la fenêtre,
