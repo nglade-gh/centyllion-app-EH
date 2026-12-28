@@ -488,7 +488,7 @@ class SimulationRunController(
     }
 
     val maskField = BField(
-        Control(Value(page.i18n("Mask"))), Control(displayedMaskDropdown), grouped = true
+        Control(Value(page.i18n("Measure"))), Control(displayedMaskDropdown), grouped = true
     ).apply {
         root.style.setProperty("display", "flex")
         root.style.setProperty("align-items", "center")
@@ -852,7 +852,7 @@ class SimulationRunController(
         showGridSwitch.withTooltip(page.i18n("Show or hide the grid lines"))
         updateParallelTooltip()
         displayPropertyDropdown.root.title = page.i18n("Property to display by colour")
-        displayedMaskDropdown.root.title = page.i18n("Measure mask overlaid on the grid")
+        displayedMaskDropdown.root.title = page.i18n("Measure overlaid on the grid")
         displayedGeometryDropdown.root.title = page.i18n("Geometry boundary overlaid on the grid")
         displayEncodingController.root.title = page.i18n("Text encoding for display")
         applySimulationBarMode()
